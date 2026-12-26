@@ -13,7 +13,7 @@ import type { ReverbValues } from './procedural';
  * Converts a Uint8Array or number array to an uppercase hex string without spaces.
  * Example: [0xF0, 0x6F, 0x62, 0x78, 0x10, ...] -> "F06F627810..."
  */
-function bytesToHex(bytes: Uint8Array | number[]): string {
+export function bytesToHex(bytes: Uint8Array | number[]): string {
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0').toUpperCase())
     .join('');
@@ -47,7 +47,7 @@ function isValidRndSysEx(bytes: Uint8Array | number[]): boolean {
   return true;
 }
 
-type ParsedSysEx =
+export type ParsedSysEx =
   | { type: 'seed'; seed: number; rawHex: string }
   | { type: 'delimiter' }
   | { type: 'global'; settings: GlobalSettings }
@@ -64,6 +64,13 @@ type ParsedSysEx =
       versionString: string;
       rawHex: string;
     }
+  | { type: 'state'; holdToSave: boolean; savedCount: number }
+  | { type: 'savedPattern'; index: number; count: number; part: number; data: Uint8Array }
+  | { type: 'patternDeleted'; id: string; ok: boolean }
+  | { type: 'patternSaved'; count: number }
+  | { type: 'player'; on: boolean }
+  | { type: 'sound'; kind: 'values' | 'mods'; track: number; engine: number; start: number; count: number; values: number[] }
+  | { type: 'factoryReset'; ok: boolean }
   | { type: 'unknown'; command: number; rawHex: string };
 
 /**
@@ -176,6 +183,36 @@ export function parseSysExMessage(bytes: Uint8Array): ParsedSysEx | null {
       return { type: 'reverb', values: Array.from(bytes.slice(5, 11)) as ReverbValues };
     }
 
+    case 0x69: // State: <types> <reverb mult> <session> <hold to save> <saved patterns>
+      if (bytes.length !== 11) return null;
+      return { type: 'state', holdToSave: bytes[8] === 1, savedCount: bytes[9] };
+
+    case 0x6a: // Pattern saved with the button, in 3 parts. Without a part: there is no pattern with that number
+      if (bytes.length < 8) return null;
+      return { type: 'savedPattern', index: bytes[5], count: bytes[6], part: bytes.length > 8 ? bytes[7] : -1, data: bytes.slice(8, -1) };
+
+    case 0x6b:
+      if (bytes.length !== 12) return null;
+      return { type: 'patternDeleted', id: bytesToHex(bytes.slice(5, 10)), ok: bytes[10] === 1 };
+
+    case 0x6c:
+      return { type: 'player', on: bytes[5] === 1 };
+
+    case 0x6d:
+    case 0x72: {
+      // Synth settings / LFO amounts: <track> <engine> <first> <count> <lo hi>...
+      if (bytes.length < 10) return null;
+      const values: number[] = [];
+      for (let i = 9; i + 2 < bytes.length; i += 2) values.push(bytes[i] | (bytes[i + 1] << 7));
+      return { type: 'sound', kind: command === 0x6d ? 'values' : 'mods', track: bytes[5], engine: bytes[6], start: bytes[7], count: bytes[8], values };
+    }
+
+    case 0x6e:
+      return { type: 'patternSaved', count: bytes[5] };
+
+    case 0x71:
+      return { type: 'factoryReset', ok: bytes[5] === 1 };
+
     case 0x7f: {
       // Version reply of the original JG-RND firmware (based on v1.3)
       if (bytes.length < 10) return null;
@@ -267,6 +304,70 @@ export const buildSessionSysEx = (on: boolean) => rnd(0x46, on ? 1 : 0);
 export const buildReverbMultSysEx = (value: number) => rnd(0x47, value & 0x7f);
 /** Asks for the current reverb values (reply 0x68). */
 export const buildReverbReadSysEx = () => rnd(0x48);
+
+/** Asks for the RND's own settings (reply 0x69). */
+export const buildStateSysEx = () => rnd(0x49);
+/** Asks for a pattern saved with the button, 0 = oldest (reply 0x6A). */
+export const buildReadPatternSysEx = (index: number) => rnd(0x4a, index & 0x7f);
+/** Deletes a saved pattern from the RND; the id is the 5 bytes in hex (reply 0x6B). */
+export const buildDeletePatternSysEx = (id: string) => rnd(0x4b, ...hexToBytes(id));
+/** Synth player on / off: the pattern stops and channel 1 notes play track 1's synth (reply 0x6C). */
+export const buildPlayerSysEx = (on: boolean) => rnd(0x4c, on ? 1 : 0);
+/** Asks for a synth's settings (reply 0x6D) and LFO amounts (reply 0x72); engine 127 = the track's current one. */
+export const buildReadSoundSysEx = (track: number, engine: number) => [rnd(0x4d, track & 3, engine), rnd(0x52, track & 3, engine)];
+/** Changes synth settings or LFO amounts from number `start` on. At most 10 values fit in one message. */
+export const buildSoundSysEx = (kind: 'values' | 'mods', track: number, engine: number, start: number, values: number[]) =>
+  rnd(kind === 'values' ? 0x4e : 0x53, track & 3, engine, start, ...values.flatMap((v) => [v & 0x7f, (v >> 7) & 0x7f]));
+/** Synth player: picks the synth. Mode 0 mono, 2 poly; range 0-3 sets how long its envelopes can be. */
+export const buildPlayerSynthSysEx = (engine: number, mode: number, range: number) => rnd(0x4f, engine & 7, mode, range);
+/** Whether holding the RND's button for 5 seconds saves the pattern. Remembered by the RND. */
+export const buildHoldToSaveSysEx = (on: boolean) => rnd(0x50, on ? 1 : 0);
+/** Back to factory settings; also erases the patterns saved on the RND (reply 0x71). */
+export const buildFactoryResetSysEx = () => rnd(0x51, 0x52, 0x53, 0x54);
+
+/** A pattern saved with the RND's button (struct pattern in firmware/src/patch.c). */
+export interface SavedPattern {
+  id: string;
+  seed: number;
+  rerollSeeds: (number | null)[];
+  reverb: { [cc: number]: number };
+  engines: (number | null)[]; // null = track not used
+  masterVolume: number;
+  trackVolumes: number[];
+  trackReverbs: number[];
+  masterReverb: number;
+  key: { root: number; octave: number } | null; // null = the seed's own key
+  scale: number | null;
+  bpm: number;
+  mutes: boolean[];
+  solos: boolean[];
+}
+
+export function parseSavedPattern(parts: Uint8Array[]): SavedPattern | null {
+  const d: number[] = [];
+  for (const part of parts)
+    for (let g = 0; g + 7 < part.length; g += 8) for (let b = 0; b < 7; b++) d.push(part[g + 1 + b] | (((part[g] >> b) & 1) << 7));
+  if (d.length !== 56) return null;
+  const u32 = (at: number) => (d[at] | (d[at + 1] << 8) | (d[at + 2] << 16) | (d[at + 3] << 24)) >>> 0;
+  const four = [0, 1, 2, 3];
+  const id = u32(0);
+  return {
+    id: bytesToHex(four.concat(4).map((i) => (i < 4 ? (id >>> (7 * i)) & 0x7f : id >>> 28))),
+    seed: u32(4),
+    rerollSeeds: four.map((i) => ((d[24] >> i) & 1 ? u32(8 + 4 * i) : null)),
+    reverb: Object.fromEntries([0, 1, 2, 3, 4, 5].filter((i) => (d[25] >> i) & 1).map((i) => [85 + i, d[26 + i]])),
+    engines: four.map((i) => (d[32 + i] < 8 ? d[32 + i] : null)),
+    masterVolume: d[36],
+    trackVolumes: d.slice(37, 41),
+    trackReverbs: d.slice(41, 45),
+    masterReverb: d[45],
+    key: d[46] & 1 ? { root: d[47], octave: 4 + (d[48] - 3) } : null,
+    scale: d[46] & 2 ? d[49] : null,
+    bpm: d[50] | (d[51] << 8),
+    mutes: four.map((i) => !!((d[52] >> i) & 1)),
+    solos: four.map((i) => !!((d[53] >> i) & 1)),
+  };
+}
 
 /** Version inquiry of the original JG-RND firmware (v1.3 based), to recognise it. */
 export const buildJgVersionSysEx = () => rnd(0x7e);

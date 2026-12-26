@@ -1,5 +1,5 @@
 import { writable, derived, get } from 'svelte/store';
-import type { PatchRecord, GlobalSettings, TrackConfig, MidiPortInfo, ActivePatchBaseline, AlteredControls, ConnectedFirmwareInfo } from './types';
+import type { PatchRecord, SynthSound, GlobalSettings, TrackConfig, MidiPortInfo, ActivePatchBaseline, AlteredControls, ConnectedFirmwareInfo } from './types';
 import { DEFAULT_LEVEL, type ProceduralPatchLevels, type ReverbValues } from './midi/procedural';
 import { hasAlteredControls, areAlteredControlsEqual, getRerollCount, getRerollSeed, syncFlatFieldsFromAltered, resolveEngineIndex, resolveEngineName, SYNTH_ENGINES } from './types';
 
@@ -170,7 +170,15 @@ export function setTrackRerollSeed(trackIndex: number, seed: number) {
   });
 }
 
+// Synth settings that replace the seed's own on a track: a preset, or those of a synth the user switched to
+export const trackSoundsStore = writable<(SynthSound | null)[]>([null, null, null, null]);
+
+export function setTrackSound(trackIndex: number, sound: SynthSound | null) {
+  trackSoundsStore.update((list) => list.map((s, i) => (i === trackIndex ? sound : s)));
+}
+
 export function clearRerolledTracks() {
+  trackSoundsStore.set([null, null, null, null]);
   rerolledTracksStore.set([0, 0, 0, 0]);
   rerollSeedsStore.set([null, null, null, null]);
 }
@@ -312,6 +320,7 @@ export function collectCurrentAlteredControls(): AlteredControls {
   const trackRevs = get(trackReverbsStore);
   const rerollCounts = get(rerolledTracksStore);
   const rerollSeeds = get(rerollSeedsStore);
+  const sounds = get(trackSoundsStore);
   for (let ch = 0; ch < 4; ch++) {
     // Volume
     const defVol = proc?.trackVolumesCC?.[ch] ?? DEFAULT_LEVEL;
@@ -361,6 +370,11 @@ export function collectCurrentAlteredControls(): AlteredControls {
       if (curIdx >= 0 && baseIdx >= 0 && curIdx !== baseIdx) {
         if (!altered.engines) altered.engines = {};
         altered.engines[ch] = curIdx;
+      }
+      const sound = sounds[ch];
+      if (sound && sound.engine === curIdx) {
+        if (!altered.sounds) altered.sounds = {};
+        altered.sounds[ch] = sound;
       }
     }
   }
@@ -448,6 +462,8 @@ export function applyAlteredControls(altered?: AlteredControls): void {
     clearRerolledTracks();
   }
 
+  trackSoundsStore.set([0, 1, 2, 3].map((i) => altered.sounds?.[i] ?? null));
+
   if (altered.mutes || altered.solos || altered.engines) {
     activeTracks.update((trks) => {
       const next = normalizeTracks(trks);
@@ -491,6 +507,30 @@ export function applyAlteredControls(altered?: AlteredControls): void {
       })
     );
   }
+}
+
+/** The patch as the RND generated it, without any edits. */
+export function withoutEdits(patch: PatchRecord): PatchRecord {
+  const original = patch.originalTracks?.length ? patch.originalTracks : patch.tracks;
+  return syncFlatFieldsFromAltered({
+    ...patch,
+    altered: undefined,
+    globalSettings: patch.originalGlobalSettings ?? patch.globalSettings,
+    tracks: normalizeTracks(original).map((t) => ({ ...t, engine: t.originalEngine || t.engine, muted: false, soloed: false })),
+  });
+}
+
+/**
+ * A patch saved with its own master volume brings that volume along; the next patch gets the user's own back,
+ * unless they moved the knob in the meantime. Call when a patch is selected.
+ */
+let borrowedVolume: { own: number; patch: number } | null = null;
+export function useMasterVolumeOf(altered?: AlteredControls): void {
+  if (borrowedVolume && get(masterVolumeStore) === borrowedVolume.patch) masterVolumeStore.set(borrowedVolume.own);
+  borrowedVolume = null;
+  if (altered?.masterVolume === undefined) return;
+  borrowedVolume = { own: get(masterVolumeStore), patch: altered.masterVolume };
+  masterVolumeStore.set(altered.masterVolume);
 }
 
 /**
@@ -661,6 +701,21 @@ export function flashRxLed() {
 
 // Firmware patcher dialog visibility
 export const isFirmwareModalOpen = writable<boolean>(false);
+
+// Library loaded from IndexedDB (patterns saved on the RND are only imported after that)
+export const libraryLoadedStore = writable<boolean>(false);
+
+// The RND's own settings, read when it connects; null while unknown (not connected or firmware without them)
+export const holdToSaveStore = writable<boolean | null>(null);
+
+// Message about the last import of patterns saved on the RND
+export const rndImportStore = writable<{ text: string; error: boolean } | null>(null);
+
+// Right panel: the pattern editor or the synth player
+export const viewStore = writable<'pattern' | 'synth'>('pattern');
+
+// True while the RND's pattern is stopped and its synths are played from the synth player
+export const playerOnStore = writable<boolean>(false);
 
 // Connected Synthesizer Detected Firmware Version
 export const connectedFirmware = writable<ConnectedFirmwareInfo | null>(null);

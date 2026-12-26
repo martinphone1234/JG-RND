@@ -213,6 +213,27 @@ export async function saveMultiplePatchesToDb(patches: PatchRecord[]): Promise<v
 }
 
 /**
+ * Stores a pattern read from the RND and checks it by reading it back. Only when this returns true may the
+ * pattern be deleted from the RND: false without real browser storage or if anything went wrong.
+ */
+export async function storePatchVerified(patch: PatchRecord): Promise<boolean> {
+  try {
+    await savePatchToDb(patch);
+    if (typeof indexedDB === 'undefined') return false;
+    const db = await getDb();
+    // an empty write that must reach the disk, and everything written before it with it
+    const tx = db.transaction('patches', 'readwrite', { durability: 'strict' });
+    const stored = await tx.store.get(patch.id);
+    if (stored) await tx.store.put(stored);
+    await tx.done;
+    return !!stored && stored.seed === patch.seed && stored.rndId === patch.rndId && JSON.stringify(stored.altered) === JSON.stringify(patch.altered);
+  } catch (err) {
+    console.error('Failed to store a pattern from the RND:', err);
+    return false;
+  }
+}
+
+/**
  * Persists Librarian order. Only sortOrder is written, onto the stored record, so unsaved edits
  * held in the UI are never committed; ids not in the database (unsaved patches) are skipped.
  */

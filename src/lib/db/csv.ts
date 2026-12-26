@@ -1,4 +1,4 @@
-import type { PatchRecord, GlobalSettings } from '../types';
+import type { AlteredControls, PatchRecord, GlobalSettings } from '../types';
 import {
   CSV_COLUMNS,
   ROOT_NOTES,
@@ -11,6 +11,7 @@ import {
   formatRerollCell,
   topSortOrders,
   parseTags,
+  isSynthSound,
 } from '../types';
 import { hexToBytes, parseSysExMessage } from '../midi/sysex';
 import { makePatchLevels } from '../midi/procedural';
@@ -35,6 +36,23 @@ function escapeCsvField(val: string): string {
   return `"${escaped}"`;
 }
 
+/** A pattern saved on the RND that was never loaded yet also has its tempo and synths written out. */
+function exportedEdits(patch: PatchRecord): AlteredControls | undefined {
+  if (!patch.rndState) return patch.altered;
+  const engines = Object.fromEntries(patch.rndState.engines.flatMap((e, ch) => (e === null ? [] : [[ch, e]])));
+  return { ...patch.altered, bpm: patch.rndState.bpm, engines };
+}
+
+/** Reads a SOUNDS cell, keeping only what is valid. */
+function parseSounds(cell: string | undefined): AlteredControls['sounds'] {
+  try {
+    const entries = Object.entries(JSON.parse(cell || '{}')).filter(([ch, s]) => /^[0-3]$/.test(ch) && isSynthSound(s));
+    return entries.length > 0 ? (Object.fromEntries(entries) as AlteredControls['sounds']) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Exports an array of PatchRecords to a downloadable CSV file.
  * Row 1 contains column headings.
@@ -46,7 +64,7 @@ export function exportPatchesToCsv(patches: PatchRecord[]): void {
   for (const patch of patches) {
     const cleanHex = patch.sysexHex.replace(/[\s,]/g, '').toUpperCase();
     const quotedName = escapeCsvField(patch.name || 'Untitled Patch');
-    const alt = patch.altered;
+    const alt = exportedEdits(patch);
 
     const row: string[] = [
       cleanHex,
@@ -103,6 +121,9 @@ export function exportPatchesToCsv(patches: PatchRecord[]): void {
 
       // Tags: one quoted cell, comma separated
       patch.tags && patch.tags.length > 0 ? escapeCsvField(patch.tags.join(', ')) : '',
+
+      // Synth sounds per track, as JSON
+      alt?.sounds ? escapeCsvField(JSON.stringify(alt.sounds)) : '',
     ];
 
     lines.push(row.join(','));
@@ -168,7 +189,7 @@ function isHeaderRow(cols: string[]): boolean {
 /**
  * Imports patches from a CSV string into IndexedDB and the patches store.
  * Supports:
- * - 39-column CSV with row 1 headers (current format, last column TAGS; older 38- and 34-column files still import)
+ * - CSV with row 1 headers (current format; older 39-, 38- and 34-column files still import)
  * - 2-column CSV (legacy format)
  * - 'append': Adds unique patches from CSV to the existing library.
  * - 'replace': Clears the existing library (IndexedDB & store) before adding the CSV patches.
@@ -339,7 +360,9 @@ export async function importPatchesFromCsv(
         musicalScale: parseStr(getVal('MUSICAL SCALE', 37, 33)),
       };
 
-      const altered = buildAlteredFromFlatFields(partialFields);
+      const sounds = headerMap ? parseSounds(getVal('SOUNDS', -1, -1)) : undefined;
+      let altered = buildAlteredFromFlatFields(partialFields);
+      if (sounds) altered = { ...altered, sounds };
 
       const defaultGlobals: GlobalSettings = {
         type: 0,
@@ -395,9 +418,9 @@ export async function importPatchesFromCsv(
       const seen = new Set<string>();
       const uniqueCsvPatches: PatchRecord[] = [];
       for (const p of newPatches) {
-        const hex = p.sysexHex.replace(/[\s,]/g, '').toUpperCase();
-        if (!seen.has(hex)) {
-          seen.add(hex);
+        const key = p.sysexHex.replace(/[\s,]/g, '').toUpperCase() + JSON.stringify(p.altered ?? null);
+        if (!seen.has(key)) {
+          seen.add(key);
           uniqueCsvPatches.push(p);
         }
       }

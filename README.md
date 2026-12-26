@@ -1,11 +1,12 @@
 # RND Editor (firmware v1.4)
 
-An unofficial patch librarian, editor and firmware patcher for the Cyma Forma & Bambounou RND synth. It is a fork of
+The MOC version of JG-RND: an unofficial patch librarian, editor and firmware patcher for the Cyma Forma & Bambounou
+RND synth. It is a fork of
 [JG-RND](https://github.com/jgharding/JG-RND) by jgharding, moved from firmware v1.3 to the official **v1.4**.
 
 It needs Chrome, Edge or Opera on a computer (Web MIDI and WebUSB). Safari and Firefox do not work.
 
-**Status:** editor patch 1 has been flashed to and checked on one physical RND, and passes the emulator tests. See
+**Status:** editor patch 2 has been flashed to and checked on one physical RND, and passes the emulator tests. See
 [What has been tested](#what-has-been-tested).
 
 ## Start the editor
@@ -24,11 +25,37 @@ official file, and the editor checks it, patches it and checks the result before
 4. Hold the RND's BOOT button (on the edge of the board, opposite the connectors) while plugging it in. The power LED
    stays on and the tempo LED stays off.
 5. Click CONNECT, choose "DFU in FS Mode", and leave it plugged in until it finishes.
-6. The status bar should then show `FIRMWARE: v1.4 + editor patch 1 (LATEST)`.
+6. The status bar should then show `FIRMWARE: v1.4 + editor patch 2 (LATEST)`.
 
 Keep the volume low the first time. **To go back**, repeat step 4 and use
 [Cyma Forma's updater](https://updater.cymaforma.com/). The bootloader is in the chip's ROM, so an interrupted or bad
 flash can be redone the same way.
+
+## Save patterns on the RND itself
+
+- **Hold the RND's button for 5 seconds** until it beeps: the playing pattern is saved on the RND and plays on. Let go
+  sooner and you get a new pattern as usual. This also works without a computer.
+- The next time the RND is connected, the editor moves the saved patterns into **FROM RND**, above the library, and then
+  deletes them from the RND. If the browser cannot store one, it stays on the RND.
+- The RND holds up to 99 patterns. When it is full, a single low beep says the pattern was not saved; nothing already
+  saved is overwritten. Connecting the editor empties it.
+- The arrow button on a FROM RND pattern moves it to the main library.
+- To switch this off, click EDITOR and untick "Hold for 5 seconds to save". The button then starts a new pattern the
+  moment it is pressed, as on official v1.4. The RND remembers the choice when unplugged.
+
+RETURN TO FACTORY SETTINGS, in the same menu, undoes the editor's changes to the RND and erases the patterns still saved
+on it. Your library stays. It does not remove the patch; see "To go back" above for that.
+
+## Synth player
+
+SYNTH PLAYER at the top stops the pattern and lets you play and edit the RND's eight synths with the mouse, computer keys
+or another MIDI keyboard, over all notes or locked to a key and scale. Sounds can be saved as presets in the browser, or
+put on a track of the pattern. START PATTERN brings the pattern back with its unsaved changes.
+
+- Cyma Forma does not document these settings. Their names describe what each one was measured to do.
+- One synth plays at a time.
+- Envelope times depend on the track's role, so a sound can be shorter or longer on a track than in the player.
+- Presets are stored in this browser only and are not part of EXPORT PATCHES. Sounds used in a saved patch are.
 
 ## What the patch adds to v1.4
 
@@ -40,10 +67,16 @@ With nothing changed in the editor, the patched firmware produces exactly the sa
 - Exact rerolls: the synth reports the seed of every reroll and can replay it
 - Engine changes that leave the rest of the track's sound alone
 - Silent loading, so a saved patch starts with all its edits in place
+- Patterns saved on the synth with its own button, and a factory reset
+- A synth player: channel 1 notes play one synth while the pattern is stopped, and every synth setting can be read and set
 - Limiters on the jack output and on the USB master (channels 1-2; channels 3-6 stay untouched)
 
 ## Differences from JG-RND on v1.3
 
+- Clicking a patch always plays it as generated, or as last saved. Unsaved changes are dropped, and renaming a patch does
+  not save them. The master volume is your listening level: it carries over unless a patch was saved with its own.
+- Saved engine changes are really sent when a patch is recalled, with the synth's settings (JG-RND could skip them).
+- Mutes and solos no longer carry over to the next patch, where a leftover solo could silence it.
 - Level knobs rest at 64 (x1) instead of 100, matching v1.4.
 - Tempo goes from 50 to 190 BPM, the range v1.4 accepts.
 - While the editor is connected, each new patch starts without locks. Close the editor to get v1.4's own behaviour.
@@ -57,11 +90,15 @@ With nothing changed in the editor, the patched firmware produces exactly the sa
 `firmware/test/test_patch.py` runs official and patched firmware code side by side in a CPU emulator and compares the
 audio sample by sample. The editor was tested in a browser connected to that emulated synth (`firmware/test/fake_rnd.py`).
 
-On one physical RND (December 2026, editor patch 1, flashed from Chrome on a Mac):
+On one physical RND (December 2026, editor patches 1 and 2, flashed from a Mac):
 
 - Flashing with the editor, and the version and state the synth reports over MIDI afterwards
 - By hand and by ear: random patches, the main editor controls, saving and recalling an edited patch, and the type
   filter surviving a power cycle
+- Patch 2, also by hand and by ear: saving patterns with the button with and without the editor, moving them into the
+  library after a power cycle, the synth player, the hold-to-save switch and the factory reset
+
+Tested in the emulator only: a full RND (99 patterns).
 
 Not tested: other RND units, Windows and Linux, and long sessions. The patch's processor load has not been measured;
 listening turned up no crackles or dropouts.

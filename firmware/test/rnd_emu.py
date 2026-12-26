@@ -30,15 +30,23 @@ class RND:
         uc.mem_map(0xE0000000, 0x100000)
         uc.mem_map(STOP & ~0xFFF, 0x1000)
         uc.mem_write(BASE, self._no_primask(image))
-        uc.mem_write(0x2407FF00, b'\xA5' * 0x100)   # RAM the startup code never clears
+        uc.mem_write(BASE + 0x1C0000, b'\xFF' * 0x40000)   # erased: our pattern log and the stock settings log
+        uc.mem_write(0x2407F400, b'\xA5' * 0xC00)   # RAM the startup code never clears
         self.trng = 0x12345678; self.trng_log = []
         uc.hook_add(UC_HOOK_MEM_READ, self._rng, begin=0x48021804, end=0x4802180B)
+        self.bad_flash = set()              # flash words whose reading raises a bus fault
+        uc.hook_add(UC_HOOK_MEM_READ, self._flash_fault, begin=BASE + 0x1C0000, end=BASE + 0x1FFFFF)
+        uc.hook_add(UC_HOOK_MEM_READ, self._cfsr, begin=0xE000ED28, end=0xE000ED2B)
+        self.fault = 0
+        for cr in (0x5200200C, 0x5200210C):     # flash controllers start locked and open on the second key
+            uc.mem_write(cr, b'\1\0\0\0')
+            uc.hook_add(UC_HOOK_MEM_WRITE, self._flash_key, begin=cr - 8, end=cr - 5)
         self.out = []
         uc.hook_add(UC_HOOK_CODE, self._midi, begin=BASE + F['midi_queue'], end=BASE + F['midi_queue'])
         uc.hook_add(UC_HOOK_CODE, self._skip, begin=BASE + F['midi_flush'], end=BASE + F['midi_flush'])
         uc.hook_add(UC_HOOK_CODE, self._skip, begin=BASE + F['delay_ms'], end=BASE + F['delay_ms'])
         uc.hook_add(UC_HOOK_CODE, self._millis, begin=BASE + F['millis'], end=BASE + F['millis'])
-        self.now = 1000
+        self.now = 1000; self.looping = False; self.loop_ctx = None; self.rebooted = False; self.erased = []
         uc.reg_write(UC_ARM_REG_C1_C0_2, 0xF << 20)
         uc.reg_write(UC_ARM_REG_FPEXC, 0x40000000)
         uc.reg_write(UC_ARM_REG_SP, 0x20020000)
@@ -56,8 +64,10 @@ class RND:
         b = bytearray(image)
         for o in range(0, len(b) - 3, 2):
             hw1, hw2 = struct.unpack_from('<HH', b, o)
-            if hw1 == 0xF3EF and hw2 & 0xF0FF == 0x8010:      # mrs rd, primask -> mov.w rd, #0
+            if hw1 == 0xF3EF and hw2 & 0xF0FF in (0x8010, 0x8013):   # mrs rd, primask/faultmask -> mov.w rd, #0
                 struct.pack_into('<HH', b, o, 0xF04F, hw2 & 0x0F00)
+            elif hw1 & 0xFFF0 == 0xF380 and hw2 == 0x8813:    # msr faultmask, rn -> nop.w
+                struct.pack_into('<HH', b, o, 0xF3AF, 0x8000)
         return bytes(b)
     def _rng(self, uc, access, addr, size, value, ud):
         if addr == 0x48021804: uc.mem_write(addr, struct.pack('<I', 1))
@@ -65,6 +75,12 @@ class RND:
             self.trng = (self.trng * 1664525 + 1013904223) & 0xFFFFFFFF
             self.trng_log.append(self.trng)
             uc.mem_write(0x48021808, struct.pack('<I', self.trng))
+    def _flash_fault(self, uc, access, addr, size, value, ud):
+        if addr & ~31 in self.bad_flash: self.fault = 0x8000
+    def _flash_key(self, uc, access, addr, size, value, ud):
+        if value & 0xFFFFFFFF == 0xCDEF89AB: uc.mem_write(addr + 8, struct.pack('<I', self.u32(addr + 8) & ~1))
+    def _cfsr(self, uc, access, addr, size, value, ud):     # flags stay until read here; the chip clears them on a write
+        uc.mem_write(0xE000ED28, struct.pack('<I', self.fault)); self.fault = 0
     def _midi(self, uc, addr, size, ud):
         p = uc.reg_read(UC_ARM_REG_R1); d = bytes(uc.mem_read(p, 0x28))
         self.out.append(d[:struct.unpack_from('<I', d, 0x24)[0]])
@@ -73,7 +89,7 @@ class RND:
         uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
 
     def _millis(self, uc, addr, size, ud):
-        self.now += 1; uc.reg_write(UC_ARM_REG_R0, self.now)
+        self.now += not self.looping; uc.reg_write(UC_ARM_REG_R0, self.now)
         uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
 
     def call(self, off, r=(), s=(), stack=(), n=400_000_000):
@@ -120,6 +136,53 @@ class RND:
         else: self.call(F['render'], (APP + 0xC, L, R, frames))
         g = lambda a: struct.unpack('<%df' % frames, self.uc.mem_read(a, 4 * frames))
         return g(L), g(R)
+
+    # -- the real main loop, one millisecond per pass, with the button on PC10 (low when pressed)
+    def button(self, down): self.w32(0x58020810, 0 if down else 0x400)
+    def main_loop(self, ms):
+        uc = self.uc; b = APP + 0xA518; self.out = []
+        if self.loop_ctx is None:
+            # what setup() stores for the pins: button, clock in, two outputs
+            for at, port, pin in ((b + 8, 0x58020800, 0x400), (APP + 0xA53C, 0x58020400, 0x40),
+                                  (APP + 0xA550, 0x58020400, 0x20), (APP + 0xA564, 0x58020000, 1)):
+                self.w32(at, port); self.w32(at + 4, pin)
+            self.w32(0x58020410, 0x40); self.w32(APP + 0xA638, self.now)
+            uc.hook_add(UC_HOOK_CODE, self._reboot, begin=BASE + 0xDA22, end=BASE + 0xDA22)
+            uc.mem_write(b + 0x1C, b'\0\1'); uc.mem_write(b + 4, b'\0\1'); self.button(False)
+            for f in (0x37B40, 0x27194, 0x384BC): uc.hook_add(UC_HOOK_CODE, self._skip, begin=BASE + f, end=BASE + f)  # USB, MIDI in, timer
+            uc.hook_add(UC_HOOK_CODE, self._pass, begin=BASE + 0xD96A, end=BASE + 0xD96A)
+            uc.hook_add(UC_HOOK_CODE, self._program, begin=BASE + 0x1E60, end=BASE + 0x1E60)
+            uc.hook_add(UC_HOOK_CODE, self._erase, begin=BASE + 0x1FD8, end=BASE + 0x1FD8)
+            uc.reg_write(UC_ARM_REG_SP, 0x2001A000); uc.reg_write(UC_ARM_REG_R0, APP); uc.reg_write(UC_ARM_REG_LR, STOP | 1)
+            pc = BASE + 0xD76C
+        else:
+            uc.context_restore(self.loop_ctx); pc = BASE + 0xD96A
+        self.until = self.now + ms; self.looping = True
+        try: uc.emu_start(pc | 1, STOP)
+        except UcError as e:
+            raise RuntimeError('%s at pc=%#x lr=%#x' % (e, uc.reg_read(UC_ARM_REG_PC), uc.reg_read(UC_ARM_REG_LR)))
+        finally: self.looping = False
+        assert not self.rebooted, 'the audio watchdog rebooted the synth'
+        self.loop_ctx = uc.context_save(); return self.out
+    def _pass(self, uc, addr, size, ud):
+        self.w32(0x24067324, self.now)      # audio is running (the firmware reboots when this count stops)
+        if self.now >= self.until: uc.emu_stop()
+        else: self.now += 1
+    def _reboot(self, uc, addr, size, ud): self.rebooted = True; uc.emu_stop()
+    # Flash as the chip has it: a 32-byte word is programmed once after each erase.
+    def _program(self, uc, addr, size, ud):
+        a, p = uc.reg_read(UC_ARM_REG_R1), uc.reg_read(UC_ARM_REG_R2)
+        assert not a & 31 and BASE + 0x1C0000 <= a < BASE + 0x200000, 'write to %#x' % a
+        assert not self.u32(0x5200210C) & 1, 'flash is locked'
+        assert bytes(uc.mem_read(a, 32)) == b'\xFF' * 32, 'flash word %#x written twice' % a
+        uc.mem_write(a, bytes(uc.mem_read(p, 32))); uc.reg_write(UC_ARM_REG_R0, 0)
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+    def _erase(self, uc, addr, size, ud):
+        kind, banks, sector, n = struct.unpack('<4I', uc.mem_read(uc.reg_read(UC_ARM_REG_R0), 16))
+        assert (kind, banks, n) == (0, 2, 1) and sector in (6, 7), (kind, banks, sector, n)
+        assert not self.u32(0x5200210C) & 1, 'flash is locked'
+        self.erased.append(sector); uc.mem_write(BASE + 0x100000 + sector * 0x20000, b'\xFF' * 0x20000)
+        uc.reg_write(UC_ARM_REG_R0, 0); uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
 
 def seed7(s): return [s & 127, s >> 7 & 127, s >> 14 & 127, s >> 21 & 127, s >> 28 & 15]
 def dump(replies): return [(hex(m[4]), m[5:-1].hex()) for m in replies]

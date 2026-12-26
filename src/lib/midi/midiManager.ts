@@ -34,7 +34,15 @@ import {
   isFirmwareModalOpen,
   activeProceduralLevels,
   applyReportedReverb,
+  typesToGenerateStore,
+  trackSoundsStore,
+  setTrackSound,
+  libraryLoadedStore,
+  holdToSaveStore,
+  rndImportStore,
+  playerOnStore,
 } from '../stores';
+import { getPatchFromDb, savePatchToDb, storePatchVerified } from '../db/database';
 import { DEFAULT_LEVEL, makePatchLevels, patchLevels } from './procedural';
 import {
   buildBpmSysEx,
@@ -56,8 +64,21 @@ import {
   buildTriggerSysEx,
   buildTypeMaskSysEx,
   buildVersionInquirySysEx,
+  buildDeletePatternSysEx,
+  buildFactoryResetSysEx,
+  buildHoldToSaveSysEx,
+  buildPlayerSynthSysEx,
+  buildPlayerSysEx,
+  buildReadPatternSysEx,
+  buildReadSoundSysEx,
+  buildSoundSysEx,
+  buildStateSysEx,
+  bytesToHex,
   hexToBytes,
+  parseSavedPattern,
   parseSysExMessage,
+  type ParsedSysEx,
+  type SavedPattern,
 } from './sysex';
 import { MidiTransmissionQueue } from './queue';
 import {
@@ -71,6 +92,7 @@ import {
   getRerollCount,
   getRerollSeed,
   topSortOrders,
+  syncFlatFieldsFromAltered,
   LATEST_FIRMWARE_PATCH,
   BPM_MAX,
   BPM_MIN,
@@ -79,6 +101,8 @@ import {
   type PatchRecord,
   type GlobalSettings,
   type TrackConfig,
+  type AlteredControls,
+  type SynthSound,
 } from '../types';
 
 const TARGET_DEVICE_NAME = 'RND Synth';
@@ -121,6 +145,13 @@ class MidiManager {
   // While > now, RND SysEx is the reply to our old-firmware probe (0x18) and must not be ingested
   private stockProbeUntil: number = 0;
   private hasPromptedFirmwareUpdate: boolean = false;
+  // Pending questions to the RND: each sees every parsed message until it has its answer
+  private listeners = new Set<(msg: ParsedSysEx) => void>();
+  private keyboardPort: MIDIInput | null = null;
+  private reportedEngines: string[] = []; // each track's engine as last reported by the RND
+  private playingSeed: number | null = null; // what the RND last said it plays
+  private importing = false;
+  private importAgain = false;
 
   constructor() {
     this.queue = new MidiTransmissionQueue(30); // 30ms rate limit
@@ -128,6 +159,7 @@ class MidiManager {
     // The RND's own button goes back to normal v1.4 behaviour (locks are kept) when the editor closes
     if (typeof window !== 'undefined') {
       window.addEventListener('pagehide', () => {
+        if (get(playerOnStore)) this.rawSend(buildPlayerSysEx(false));
         if (this.isPatched()) this.rawSend(buildSessionSysEx(false));
       });
     }
@@ -138,6 +170,43 @@ class MidiManager {
     return get(connectedFirmware)?.patched ?? false;
   }
 
+  /** Saving on the RND, the synth player and synth sounds need editor patch 2. */
+  public hasPatch2(): boolean {
+    const fw = get(connectedFirmware);
+    return !!fw?.patched && fw.patch >= 2;
+  }
+
+  /** Sends messages and waits until `pick` finds the answer in the RND's replies; null if it does not come in time. */
+  private async ask<T>(msgs: Uint8Array[], pick: (msg: ParsedSysEx) => T | undefined, timeoutMs = 600): Promise<T | null> {
+    if (!this.currentOutputPort || !this.currentInputPort) return null;
+    return new Promise<T | null>((resolve) => {
+      const done = (value: T | null) => {
+        clearTimeout(timer);
+        this.listeners.delete(listen);
+        resolve(value);
+      };
+      const listen = (msg: ParsedSysEx) => {
+        const answer = pick(msg);
+        if (answer !== undefined) done(answer);
+      };
+      const timer = window.setTimeout(() => done(null), timeoutMs);
+      this.listeners.add(listen);
+      msgs.forEach((m) => this.rawSend(m));
+    });
+  }
+
+  /**
+   * v1.4 keeps mute and solo on a track that the next patch does not use, and a solo left there silences the whole
+   * patch. Editor patch 2 clears them itself.
+   */
+  private async clearMutesAndSolos(): Promise<void> {
+    if (this.hasPatch2()) return;
+    for (let ch = 0; ch < 4; ch++) {
+      await this.rawSend(buildMuteTrackSysEx(ch, false));
+      await this.rawSend(buildSoloTrackSysEx(ch, false));
+    }
+  }
+
   /**
    * Loads a seed exactly as it was generated and asks for the result. Firmware v1.4 keeps locks (key,
    * scale, engines...) from patch to patch, so they are cleared first. Loading also resets all levels,
@@ -145,6 +214,7 @@ class MidiManager {
    */
   private async sendSeed(seedMsg: Uint8Array, masterVolume: number): Promise<void> {
     await this.rawSend(buildClearLocksSysEx());
+    await this.clearMutesAndSolos();
     await this.rawSend(buildReverbMultSysEx(DEFAULT_LEVEL));
     await this.rawSend(seedMsg);
     if (masterVolume !== DEFAULT_LEVEL) await this.sendControlChange(1, 7, masterVolume);
@@ -230,6 +300,7 @@ class MidiManager {
    */
   public async loadPatchWithOverrides(patch: PatchRecord): Promise<void> {
     this.cancelResetSession();
+    await this.stopPlayer();
     const patchId = patch.id;
     this.currentLoadingPatchId = patchId;
     isPatchLoadingStore.set(true);
@@ -241,7 +312,7 @@ class MidiManager {
 
     // Engine to restore on a track: the saved altered engine, or for a rerolled track its saved engine
     const targetEngineFor = (ch: number, rerolled: boolean): string | number | undefined => {
-      const altEngine = patch.altered?.engines?.[ch];
+      const altEngine = patch.altered?.engines?.[ch] ?? patch.rndState?.engines[ch] ?? undefined;
       if (altEngine !== undefined) return altEngine;
       if (!rerolled) return undefined;
       return isEngineName(savedTracks[ch]?.engine) ? savedTracks[ch].engine : flatEngines[ch];
@@ -251,7 +322,8 @@ class MidiManager {
     this.queue.clear();
 
     const masterVolume = patch.altered?.masterVolume ?? get(masterVolumeStore);
-    const needsHold = (!!patch.altered && hasAlteredControls(patch.altered)) || masterVolume !== DEFAULT_LEVEL;
+    const needsHold =
+      (!!patch.altered && hasAlteredControls(patch.altered)) || !!patch.rndState || masterVolume !== DEFAULT_LEVEL;
     let holdActive = false;
 
     try {
@@ -263,6 +335,7 @@ class MidiManager {
         const bytes = hexToBytes(patch.sysexHex);
         this.seedDumpPatchId = patchId;
         isSeedDumpPendingStore.set(true);
+        this.reportedEngines = [];
         await this.sendSeed(bytes, masterVolume);
       }
 
@@ -284,7 +357,8 @@ class MidiManager {
         if (this.currentLoadingPatchId !== patchId) return;
       }
 
-      const alt = patch.altered;
+      const alt = patch.rndState ? await this.resolveRndState(patch) : patch.altered;
+      if (this.currentLoadingPatchId !== patchId) return;
       if (alt && hasAlteredControls(alt)) {
         // 0. Exact rerolls (Seeded Reroll SysEx 0x42). Replayed first, straight after the seed,
         // so the track regenerates from the same state it was originally rerolled from; engine, volume
@@ -377,16 +451,27 @@ class MidiManager {
           if (isEngineName(targetEngineVal)) {
             const engName = resolveEngineName(targetEngineVal);
             const targetIdx = resolveEngineIndex(engName);
-            const curTrack = get(activeTracks)[ch];
-            const curEngineName = curTrack?.engine || get(activePatchBaseline)?.enginePerTrack?.[ch] || 'Subtractive';
-            const curIdx = resolveEngineIndex(curEngineName);
+            // Compared with what the RND says it plays: the editor already shows the saved engine
+            const curIdx = resolveEngineIndex(this.reportedEngines[ch]);
             if (targetIdx >= 0 && (curIdx !== targetIdx || rCount > 0)) {
               await this.queue.enqueue(this.engineMsg(ch, engName), `CH ${ch + 1} Set Engine to ${engName}`);
             }
           }
         }
 
-        // 7. 6 DSP Reverb controls (CC 85 - 90 on Ch 1)
+        // 7. Own synth settings, which replace the seed's
+        if (this.hasPatch2()) {
+          for (let ch = 0; ch < 4; ch++) {
+            const sound = alt.sounds?.[ch];
+            if (!sound) continue;
+            for (const msg of this.soundMsgs(ch, sound)) {
+              if (this.currentLoadingPatchId !== patchId) return;
+              await this.queue.enqueue(msg, `CH ${ch + 1} synth sound`);
+            }
+          }
+        }
+
+        // 8. 6 DSP Reverb controls (CC 85 - 90 on Ch 1)
         if (alt.reverbParams) {
           for (const cc of [85, 86, 87, 88, 89, 90]) {
             if (this.currentLoadingPatchId !== patchId) return;
@@ -620,6 +705,9 @@ class MidiManager {
   }
 
   public handleDisconnect(): void {
+    holdToSaveStore.set(null);
+    playerOnStore.set(false);
+    this.playingSeed = null;
     this.versionCheckToken++;
     this.hasPromptedFirmwareUpdate = false;
     this.versionCheckExpired = false;
@@ -710,6 +798,7 @@ class MidiManager {
     if (!parsed) return;
     // Only RND messages count: MIDI clock arriving in between must not look like more of a dump
     this.notifyIncomingSysex();
+    [...this.listeners].forEach((listen) => listen(parsed));
 
     // RND SysEx, but no version reply within the inquiry window: firmware older than v1.4.
     // This also catches a dump triggered later from the RND's own button.
@@ -751,6 +840,7 @@ class MidiManager {
 
       case 'seed': {
         // 0x10: Primary patch payload
+        this.playingSeed = parsed.seed;
         const isLoadingSeed = get(isPatchLoadingStore) || this.currentLoadingPatchId !== null;
         if (!isLoadingSeed) {
           clearRerolledTracks();
@@ -774,11 +864,15 @@ class MidiManager {
         const cleanIncomingHex = parsed.rawHex.replace(/[\s,]/g, '').toUpperCase();
 
         // Check if exactly the same seed SysEx already exists in the librarian
-        const existing = currentPatches.find(
-          (p) =>
-            p.sysexHex.replace(/[\s,]/g, '').toUpperCase() === cleanIncomingHex ||
-            p.seed === parsed.seed
-        );
+        // (a pattern saved on the RND can have the same seed as another entry, so the one in use goes first)
+        const inUse = this.currentLoadingPatchId ?? get(selectedPatchId);
+        const existing =
+          currentPatches.find((p) => p.id === inUse && p.seed === parsed.seed) ??
+          currentPatches.find(
+            (p) =>
+              p.sysexHex.replace(/[\s,]/g, '').toUpperCase() === cleanIncomingHex ||
+              p.seed === parsed.seed
+          );
 
         // Default levels; the RND's real ones follow in this dump (0x28) and the reverb read-out (0x68)
         const procedural = existing ? patchLevels(existing) : makePatchLevels(parsed.seed);
@@ -940,6 +1034,7 @@ class MidiManager {
       case 'track': {
         // 0x22: Track configuration for an active track
         const tConfig = parsed.trackConfig;
+        this.reportedEngines[tConfig.track] = tConfig.engine;
         const activeId = get(selectedPatchId);
         const isResetSession = this.isResetSeedPending || Date.now() < this.resetSeedSessionUntil;
         const isLoadingTrack = get(isPatchLoadingStore) || this.currentLoadingPatchId !== null;
@@ -1039,6 +1134,9 @@ class MidiManager {
         // being applied instead.
         const isLoading = get(isPatchLoadingStore) || this.currentLoadingPatchId !== null;
         if (isLoading || this.isResetSeedPending || Date.now() < this.resetSeedSessionUntil) break;
+        if (get(playerOnStore)) break; // the synth player's level, not the paused pattern's
+        // Right after connecting, the RND may still play something other than the selected patch
+        if (get(patchesStore).find((p) => p.id === get(selectedPatchId))?.seed !== this.playingSeed) break;
         trackVolumesStore.set(parsed.volumes);
         trackReverbsStore.set(parsed.reverbs);
         markActivePatchDirty();
@@ -1058,6 +1156,7 @@ class MidiManager {
         setTrackRerollSeed(parsed.track, parsed.seed);
         const isLoadingReroll = get(isPatchLoadingStore) || this.currentLoadingPatchId !== null;
         if (!isLoadingReroll) {
+          setTrackSound(parsed.track, null); // the reroll replaced it
           markActivePatchDirty();
         }
         break;
@@ -1072,6 +1171,26 @@ class MidiManager {
           this.setTypesToGenerate(get(typesToGenerateMask));
           this.rawSend(buildReverbMultSysEx(get(masterReverbMultStore)));
         }
+        if (this.hasPatch2()) {
+          this.rawSend(buildPlayerSysEx(false)); // in case an earlier editor was cut off in the synth player
+          this.rawSend(buildStateSysEx());
+        }
+        break;
+      }
+
+      case 'state': {
+        holdToSaveStore.set(parsed.holdToSave);
+        if (parsed.savedCount > 0) this.importSavedPatterns();
+        break;
+      }
+
+      case 'patternSaved': {
+        this.importSavedPatterns();
+        break;
+      }
+
+      case 'player': {
+        if (!parsed.on) playerOnStore.set(false); // e.g. the RND's button started a pattern
         break;
       }
 
@@ -1089,6 +1208,7 @@ class MidiManager {
    * 3. Sends Trigger / Dump SysEx (0x18: F0 6F 62 78 18 F7) to request the synth to dump the new patch over MIDI.
    */
   public async triggerHardware(): Promise<void> {
+    await this.stopPlayer();
     // Always re-assert TYPES TO GENERATE before triggering seed generation
     const mask = get(typesToGenerateMask);
     if (this.isPatched()) {
@@ -1099,6 +1219,7 @@ class MidiManager {
       await this.sendControlChange(1, 14, { 1: 1, 2: 2, 4: 3 }[mask] ?? 0);
     }
 
+    await this.clearMutesAndSolos();
     const genMsg = buildGenerateSeedSysEx();
     await this.rawSend(genMsg);
     // Generating over SysEx resets the levels; keep the user's master volume
@@ -1214,6 +1335,7 @@ class MidiManager {
    * and all BLUE controls in the web editor are reset to their randomised state.
    */
   public async getAndResetSeed(): Promise<void> {
+    await this.stopPlayer();
     clearRerolledTracks();
     if (this.resetSeedTimer !== null) {
       clearTimeout(this.resetSeedTimer);
@@ -1346,6 +1468,18 @@ class MidiManager {
     await this.rawSend(this.engineMsg(trackIndex, resolvedName));
 
     markActivePatchDirty();
+
+    // A seed only sets the synth it chose. Any other one has whatever settings it had last, so they are kept
+    // with the patch: otherwise it could sound different when recalled.
+    if (this.hasPatch2()) {
+      const patchId = get(selectedPatchId);
+      const isOriginal = resolvedName === get(activePatchBaseline)?.enginePerTrack?.[trackIndex];
+      const kept = get(trackSoundsStore)[trackIndex];
+      const sound = isOriginal && !kept?.name ? null : await this.readSound(trackIndex, resolvedHwIdx);
+      if (get(selectedPatchId) !== patchId || resolveEngineIndex(get(activeTracks)[trackIndex]?.engine) !== resolvedHwIdx) return;
+      setTrackSound(trackIndex, sound);
+      markActivePatchDirty();
+    }
   }
 
   /**
@@ -1571,6 +1705,262 @@ class MidiManager {
   public async setTypesToGenerate(mask: number): Promise<void> {
     const val = Math.max(1, Math.min(7, Math.round(mask) || 7));
     if (this.isPatched()) await this.rawSend(buildTypeMaskSysEx(val));
+  }
+
+  // ================= SYNTH SOUNDS =================
+
+  /** Reads one synth's settings and LFO amounts from the RND. */
+  public async readSound(track: number, engine: number): Promise<SynthSound | null> {
+    const got: Record<'values' | 'mods', { values: number[]; complete: boolean }> = {
+      values: { values: [], complete: false },
+      mods: { values: [], complete: false },
+    };
+    return this.ask(buildReadSoundSysEx(track, engine), (msg) => {
+      if (msg.type !== 'sound' || msg.track !== track || msg.engine !== engine) return undefined;
+      const part = got[msg.kind];
+      msg.values.forEach((v, i) => (part.values[msg.start + i] = v));
+      part.complete = msg.start + msg.values.length >= msg.count;
+      return got.values.complete && got.mods.complete ? { engine, values: got.values.values, mods: got.mods.values } : undefined;
+    });
+  }
+
+  private soundMsgs(track: number, sound: SynthSound): Uint8Array[] {
+    const msgs: Uint8Array[] = [];
+    for (const kind of ['values', 'mods'] as const) {
+      for (let i = 0; i < sound[kind].length; i += 10) {
+        msgs.push(buildSoundSysEx(kind, track, sound.engine, i, sound[kind].slice(i, i + 10)));
+      }
+    }
+    return msgs;
+  }
+
+  public async sendSoundValue(kind: 'values' | 'mods', track: number, engine: number, index: number, value: number): Promise<void> {
+    await this.rawSend(buildSoundSysEx(kind, track, engine, index, [value]));
+  }
+
+  /** Puts a synth sound on a track of the current pattern. The pattern has to be playing. */
+  public async useSoundOnTrack(track: number, sound: SynthSound): Promise<void> {
+    const name = SYNTH_ENGINES[sound.engine];
+    if (!get(activeTracks)[track]?.active) return;
+    if (resolveEngineIndex(get(activeTracks)[track].engine) !== sound.engine) await this.rawSend(this.engineMsg(track, name));
+    for (const msg of this.soundMsgs(track, sound)) await this.rawSend(msg);
+    activeTracks.update((list) => list.map((t, i) => (i === track ? { ...t, engine: name, originalEngine: t.originalEngine || t.engine } : t)));
+    setTrackSound(track, sound);
+    markActivePatchDirty();
+  }
+
+  // ================= SYNTH PLAYER =================
+
+  /** Stops the pattern, so the synths can be played. False if the RND did not answer. */
+  public async startPlayer(): Promise<boolean> {
+    if (!this.hasPatch2()) return false;
+    this.cancelResetSession();
+    // Drop a patch load that is still running, and its silence
+    this.currentLoadingPatchId = null;
+    this.queue.clear();
+    isPatchLoadingStore.set(false);
+    await this.rawSend(buildLoadHoldSysEx(false));
+    const on = await this.ask([buildPlayerSysEx(true)], (msg) => (msg.type === 'player' ? msg.on : undefined));
+    if (!on) return false;
+    playerOnStore.set(true);
+    // The player uses track 1: it must be heard whatever the pattern had muted or soloed
+    for (let ch = 0; ch < 4; ch++) {
+      await this.rawSend(buildMuteTrackSysEx(ch, false));
+      await this.rawSend(buildSoloTrackSysEx(ch, false));
+    }
+    return true;
+  }
+
+  private async stopPlayer(): Promise<void> {
+    if (!get(playerOnStore)) return;
+    playerOnStore.set(false);
+    await this.rawSend(buildPlayerSysEx(false));
+  }
+
+  /** Brings the current pattern back, with its unsaved edits. */
+  public async resumePattern(): Promise<void> {
+    const patch = get(patchesStore).find((p) => p.id === get(selectedPatchId));
+    if (patch) await this.loadPatchWithOverrides(patch);
+    else await this.stopPlayer();
+  }
+
+  /** Synth player: selects a synth with its complete sound. */
+  public async playerSelect(sound: SynthSound, poly: boolean, range: number): Promise<void> {
+    for (const msg of this.soundMsgs(0, sound)) await this.rawSend(msg);
+    await this.rawSend(buildPlayerSynthSysEx(sound.engine, poly ? 2 : 0, range));
+  }
+
+  /** Plays notes of another MIDI input (a keyboard) through `onNote`; an empty id stops listening. */
+  public listenToKeyboard(portId: string, onNote: (note: number, velocity: number) => void): void {
+    if (this.keyboardPort) this.keyboardPort.onmidimessage = null;
+    this.keyboardPort = null;
+    // never the RND's own port: that is where its replies arrive
+    const port = portId && portId !== this.currentInputPort?.id ? this.midiAccess?.inputs.get(portId) : undefined;
+    if (!port) return;
+    this.keyboardPort = port;
+    port.onmidimessage = (e: MIDIMessageEvent) => {
+      const [status, note, velocity] = e.data ?? [];
+      const kind = status & 0xf0;
+      if (kind === 0x90) onNote(note, velocity);
+      else if (kind === 0x80) onNote(note, 0);
+    };
+  }
+
+  public playerNote(note: number, velocity: number): void {
+    this.rawSend(new Uint8Array([velocity > 0 ? 0x90 : 0x80, note & 0x7f, velocity & 0x7f]));
+  }
+
+  // ================= SAVED ON THE RND =================
+
+  /** Turns saving with the RND's button on or off. */
+  public async setHoldToSave(on: boolean): Promise<void> {
+    if (!this.hasPatch2()) return;
+    holdToSaveStore.set(on);
+    await this.rawSend(buildHoldToSaveSysEx(on));
+    await this.rawSend(buildStateSysEx()); // shows what the RND really has
+  }
+
+  private async readSavedPattern(index: number): Promise<SavedPattern | null> {
+    const parts: Uint8Array[] = [];
+    return this.ask([buildReadPatternSysEx(index)], (msg) => {
+      if (msg.type !== 'savedPattern' || msg.index !== index) return undefined;
+      if (msg.part < 0) return null;
+      parts[msg.part] = msg.data;
+      return parts[0] && parts[1] && parts[2] ? parseSavedPattern(parts) : undefined;
+    });
+  }
+
+  /**
+   * Moves the patterns saved with the RND's button into the library. Each one is deleted from the RND only
+   * after it has been stored in this browser and read back.
+   */
+  public async importSavedPatterns(): Promise<void> {
+    if (this.importing) {
+      this.importAgain = true;
+      return;
+    }
+    this.importing = true;
+    try {
+      while (!get(libraryLoadedStore) || get(isPatchLoadingStore)) await new Promise((res) => setTimeout(res, 100));
+      // Ask the browser not to clear this storage: the library becomes the only copy
+      navigator.storage?.persist?.().catch(() => {});
+      do {
+        this.importAgain = false;
+        const patterns: SavedPattern[] = [];
+        for (let i = 0; i < 127; i++) {
+          const pattern = await this.readSavedPattern(i);
+          if (!pattern) break;
+          patterns.push(pattern);
+        }
+        let added = 0;
+        let left = 0;
+        for (const pattern of patterns) {
+          let patch = get(patchesStore).find((p) => p.rndId === pattern.id && p.seed === pattern.seed);
+          let stored = !!patch && (await getPatchFromDb(patch.id))?.rndId === pattern.id;
+          if (!patch) {
+            patch = this.patchFromSaved(pattern, get(patchesStore).filter((p) => p.fromRnd).length + 1);
+            stored = await storePatchVerified(patch);
+            if (stored) {
+              patchesStore.update((list) => [patch!, ...list]);
+              added++;
+            }
+          }
+          const deleted =
+            stored &&
+            (await this.ask([buildDeletePatternSysEx(pattern.id)], (msg) =>
+              msg.type === 'patternDeleted' && msg.id === pattern.id ? msg.ok : undefined
+            ));
+          if (!deleted) left++;
+        }
+        if (left > 0) {
+          rndImportStore.set({
+            text: `${left} saved pattern${left === 1 ? ' is' : 's are'} still on the RND because this browser could not store ${left === 1 ? 'it' : 'them'}. Reconnect to try again.`,
+            error: true,
+          });
+        } else if (added > 0) {
+          rndImportStore.set({ text: `${added} pattern${added === 1 ? '' : 's'} moved here from the RND.`, error: false });
+        }
+      } while (this.importAgain);
+    } finally {
+      this.importing = false;
+    }
+  }
+
+  private patchFromSaved(p: SavedPattern, number: number): PatchRecord {
+    const pick = (list: number[]) => {
+      const changed = list.flatMap((v, ch) => (v === DEFAULT_LEVEL ? [] : [[ch, v]]));
+      return changed.length > 0 ? Object.fromEntries(changed) : undefined;
+    };
+    const altered: AlteredControls = {
+      ...(p.key && { root: p.key.root, octave: p.key.octave }),
+      ...(p.scale !== null && { scale: p.scale }),
+      ...(p.masterVolume !== DEFAULT_LEVEL && { masterVolume: p.masterVolume }),
+      ...(p.masterReverb !== DEFAULT_LEVEL && { masterReverb: p.masterReverb }),
+      ...(pick(p.trackVolumes) && { trackVolumes: pick(p.trackVolumes) }),
+      ...(pick(p.trackReverbs) && { trackReverbs: pick(p.trackReverbs) }),
+      ...(Object.keys(p.reverb).length > 0 && { reverbParams: p.reverb }),
+      ...(p.mutes.some(Boolean) && { mutes: p.mutes }),
+      ...(p.solos.some(Boolean) && { solos: p.solos }),
+      ...(p.rerollSeeds.some((s) => s !== null) && {
+        rerolls: p.rerollSeeds.map((s) => (s === null ? 0 : 1)),
+        rerollSeeds: p.rerollSeeds,
+      }),
+    };
+    // Saved while this editor had put its own synth settings on the pattern: the RND cannot store those, we can
+    const current = get(patchesStore).find((q) => q.id === get(selectedPatchId));
+    if (current?.seed === p.seed) {
+      const sounds = get(trackSoundsStore).flatMap((s, ch) => (s && s.engine === p.engines[ch] ? [[ch, s]] : []));
+      if (sounds.length > 0) altered.sounds = Object.fromEntries(sounds);
+    }
+    return syncFlatFieldsFromAltered({
+      id: crypto.randomUUID(),
+      name: `RND pattern ${number} ${formatDefaultPatchName().replace('Patch ', '')}`,
+      sysexHex: bytesToHex(buildSeedSysEx(p.seed)),
+      seed: p.seed,
+      createdAt: Date.now(),
+      sortOrder: topSortOrders(get(patchesStore))[0],
+      isSaved: true,
+      fromRnd: true,
+      rndId: p.id,
+      rndState: { bpm: p.bpm, engines: p.engines },
+      altered: hasAlteredControls(altered) ? altered : undefined,
+      proceduralLevels: makePatchLevels(p.seed),
+    });
+  }
+
+  /** First load of a pattern saved on the RND: its tempo and synths count as edits only where the seed's differ. */
+  private async resolveRndState(patch: PatchRecord): Promise<AlteredControls | undefined> {
+    const base = get(activePatchBaseline);
+    const { bpm, engines } = patch.rndState!;
+    const altered: AlteredControls = { ...patch.altered };
+    if (!base || base.patchId !== patch.id || base.provisional) return { ...altered, bpm }; // no answer yet: decide next time
+    if (bpm !== base.bpm) altered.bpm = bpm;
+    const changed = engines.flatMap((e, ch) => (e !== null && resolveEngineIndex(base.enginePerTrack[ch]) !== e ? [[ch, e]] : []));
+    if (changed.length > 0) altered.engines = Object.fromEntries(changed);
+    const resolved = (p: PatchRecord): PatchRecord =>
+      syncFlatFieldsFromAltered({ ...p, rndState: undefined, altered: hasAlteredControls(altered) ? altered : undefined });
+    patchesStore.update((list) => list.map((p) => (p.id === patch.id ? resolved(p) : p)));
+    try {
+      const saved = await getPatchFromDb(patch.id);
+      if (saved?.rndState) await savePatchToDb(resolved(saved));
+    } catch (err) {
+      console.error('Could not update a pattern from the RND:', err);
+    }
+    return altered;
+  }
+
+  /** Undoes every change the editor made to the RND's settings and erases its saved patterns. The library stays. */
+  public async factoryReset(): Promise<'ok' | 'failed' | 'no answer'> {
+    // Patterns being moved to the library go first; nothing is erased half way
+    while (this.importing) await new Promise((res) => setTimeout(res, 100));
+    const ok = await this.ask([buildFactoryResetSysEx()], (msg) => (msg.type === 'factoryReset' ? msg.ok : undefined), 8000);
+    if (ok === null) return 'no answer';
+    playerOnStore.set(false);
+    masterVolumeStore.set(DEFAULT_LEVEL);
+    typesToGenerateStore.set([true, true, true]);
+    await this.rawSend(buildStateSysEx());
+    await this.getAndResetSeed();
+    return ok ? 'ok' : 'failed';
   }
 }
 

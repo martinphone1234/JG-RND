@@ -17,6 +17,11 @@
     rerolledTracksStore,
     rerollSeedsStore,
     seedEditorOpenStore,
+    withoutEdits,
+    useMasterVolumeOf,
+    libraryLoadedStore,
+    rndImportStore,
+    viewStore,
   } from "../stores";
   import { patchLevels } from "../midi/procedural";
   import {
@@ -37,6 +42,7 @@
     getRerollSeed,
     topSortOrders,
     parseTags,
+    areAlteredControlsEqual,
   } from "../types";
   import { exportPatchesToCsv, importPatchesFromCsv } from "../db/csv";
   import Icon from "./Icon.svelte";
@@ -183,12 +189,10 @@
           p.seed === seed,
       );
 
-      let targetPatch: PatchRecord;
       if (existing) {
-        targetPatch = existing;
-        selectPatch(existing);
+        await handleRowClick(existing);
       } else {
-        targetPatch = {
+        const targetPatch: PatchRecord = {
           id: crypto.randomUUID(),
           name: formatDefaultPatchName(),
           sysexHex: fullHex,
@@ -196,14 +200,12 @@
           createdAt: Date.now(),
           sortOrder: topSortOrders(get(patchesStore))[0],
           isSaved: false,
-          globalSettings: { ...get(activeGlobalSettings) },
-          tracks: get(activeTracks).map((t) => ({ ...t })),
+          tracks: normalizeTracks([]), // filled in by the RND's dump
         };
         patchesStore.update((list) => [targetPatch, ...list]);
         selectPatch(targetPatch);
+        await midiManager.loadPatchWithOverrides(targetPatch);
       }
-
-      await midiManager.loadPatchWithOverrides(targetPatch);
     } catch (err) {
       console.error("Error committing manual seed change:", err);
     } finally {
@@ -215,8 +217,9 @@
     const stored = await getAllStoredPatches();
     if (stored.length > 0) {
       patchesStore.set(stored);
-      selectPatch(stored[0]);
+      selectPatch(stored.find((p) => !p.fromRnd) ?? stored[0]);
     }
+    libraryLoadedStore.set(true);
   });
 
   const filteredPatches = $derived(
@@ -231,6 +234,28 @@
       );
     }),
   );
+
+  // Patterns saved with the RND's own button have their own section until they are moved to the library
+  const rndPatches = $derived(filteredPatches.filter((p) => p.fromRnd));
+  const mainPatches = $derived(filteredPatches.filter((p) => !p.fromRnd));
+  const rndTotal = $derived($patchesStore.filter((p) => p.fromRnd).length);
+
+  async function handleKeepRow(e: MouseEvent, patch: PatchRecord) {
+    e.stopPropagation();
+    const sortOrder = topSortOrders($patchesStore.filter((p) => !p.fromRnd))[0];
+    const moved = (p: PatchRecord) => ({ ...p, fromRnd: undefined, sortOrder });
+    try {
+      const saved = await getPatchFromDb(patch.id);
+      if (saved) await savePatchToDb(moved(saved));
+      // It goes on top of the main list
+      patchesStore.update((list) => {
+        const current = list.find((p) => p.id === patch.id);
+        return current ? [moved(current), ...list.filter((p) => p.id !== patch.id)] : list;
+      });
+    } catch (err) {
+      console.error("Error moving a pattern to the library:", err);
+    }
+  }
 
   let activeAlteredModalPatch: PatchRecord | null = $state(null);
 
@@ -318,6 +343,7 @@
   }
 
   function selectPatch(patch: PatchRecord) {
+    useMasterVolumeOf(patch.altered);
     if (patch.altered?.rerolls) {
       rerolledTracksStore.set(
         patch.altered.rerolls.map((r) => getRerollCount(r)),
@@ -405,23 +431,16 @@
     }
   }
 
+  /** Plays a patch as it was saved, or if it never was, exactly as the RND generated it. */
   async function handleRowClick(patch: PatchRecord) {
-    let target = patch;
-    if (typeof window !== "undefined" && typeof indexedDB !== "undefined") {
-      try {
-        const saved = await getPatchFromDb(patch.id);
-        if (saved) {
-          target = saved;
-          patchesStore.update((list) =>
-            list.map((p) => (p.id === saved.id ? saved : p)),
-          );
-        }
-      } catch (e) {
-        console.error("Error loading saved patch from IndexedDB:", e);
-      }
-    }
+    const target = (await getPatchFromDb(patch.id)) ?? withoutEdits(patch);
+    patchesStore.update((list) =>
+      list.map((p) => (p.id === target.id ? target : p)),
+    );
     selectPatch(target);
-    await midiManager.loadPatchWithOverrides(target);
+    const loaded = midiManager.loadPatchWithOverrides(target);
+    viewStore.set("pattern"); // after the load began: it is what ends the synth player
+    await loaded;
   }
 
   async function handleSaveRow(e: MouseEvent, patch: PatchRecord) {
@@ -651,7 +670,7 @@
     try {
       const wasPlaying = $selectedPatchId === patch.id;
       // Neighbour in the list as displayed: the row below, or the row above if it was the bottom row
-      const visible = filteredPatches;
+      const visible = [...rndPatches, ...mainPatches];
       const idx = visible.findIndex((p) => p.id === patch.id);
       const neighbour =
         idx >= 0 ? (visible[idx + 1] ?? visible[idx - 1]) : undefined;
@@ -675,19 +694,6 @@
     }
   }
 
-  function handleNameInput(patch: PatchRecord, currentVal: string) {
-    const trimmed = currentVal.trim();
-    if (patch.isSaved && trimmed !== patch.name) {
-      patchesStore.update((list) =>
-        list.map((p) => (p.id === patch.id ? { ...p, isSaved: false } : p)),
-      );
-    } else if (!patch.isSaved && trimmed === patch.name) {
-      patchesStore.update((list) =>
-        list.map((p) => (p.id === patch.id ? { ...p, isSaved: true } : p)),
-      );
-    }
-  }
-
   async function handleNameCommit(
     patch: PatchRecord,
     currentVal: string,
@@ -700,20 +706,27 @@
       inputEl.value = patch.name;
     }
 
-    const current = $patchesStore.find((p) => p.id === patch.id) || patch;
-    if (current.isSaved && finalName === patch.name) return;
+    if (finalName === patch.name) return;
 
-    const updated: PatchRecord = syncFlatFieldsFromAltered({
-      ...current,
-      name: finalName,
-      isSaved: true,
-    });
-    patchesStore.update((list) =>
-      list.map((p) => (p.id === patch.id ? updated : p)),
-    );
-
+    // Only the name is saved: edits that were not saved yet stay unsaved, so the patch keeps playing as it was
     try {
-      await savePatchToDb(updated);
+      const current = $patchesStore.find((p) => p.id === patch.id) || patch;
+      const stored = {
+        ...((await getPatchFromDb(patch.id)) ?? withoutEdits(current)),
+        name: finalName,
+      };
+      await savePatchToDb(stored);
+      patchesStore.update((list) =>
+        list.map((p) =>
+          p.id === patch.id
+            ? {
+                ...p,
+                name: finalName,
+                isSaved: areAlteredControlsEqual(p.altered, stored.altered),
+              }
+            : p,
+        ),
+      );
     } catch (err) {
       console.error("Error saving patch to IndexedDB on commit:", err);
     }
@@ -788,6 +801,117 @@
     }
   }
 </script>
+
+{#snippet patchRow(patch: PatchRecord)}
+            <tr
+              class="patch-row"
+              class:from-rnd={patch.fromRnd}
+              class:selected={$selectedPatchId === patch.id}
+              class:dragging={draggingId === patch.id}
+              class:drop-above={dropTarget?.id === patch.id &&
+                !dropTarget.after}
+              class:drop-below={dropTarget?.id === patch.id && dropTarget.after}
+              draggable={!patch.fromRnd && dragArmedId === patch.id}
+              onpointerdown={(e) => handleRowPointerDown(e, patch)}
+              ondragstart={(e) => handleDragStart(e, patch)}
+              ondragover={(e) => !patch.fromRnd && handleDragOver(e, patch)}
+              ondrop={(e) => !patch.fromRnd && handleDrop(e, patch)}
+              ondragend={handleDragEnd}
+              onclick={() => handleRowClick(patch)}
+            >
+              <!-- 1. SysEx String Column -->
+              <td class="col-sysex">
+                <span class="sysex-code" title={patch.sysexHex}>
+                  {patch.sysexHex}
+                </span>
+              </td>
+
+              <!-- 2. Patch Name (Editable) + 3. Actions: Altered, Tags, Save (Disk), Delete (Trash).
+                   One cell spanning both columns, so the name ends a fixed gap before the first button. -->
+              <td class="col-name-actions" colspan="2">
+                <div class="name-actions-row">
+                  <input
+                    type="text"
+                    value={patch.name}
+                    onkeydown={(e) => handleNameKeyDown(e, patch)}
+                    onblur={(e) =>
+                      handleNameCommit(
+                        patch,
+                        (e.target as HTMLInputElement).value,
+                        e.target as HTMLInputElement,
+                      )}
+                    onclick={(e) => e.stopPropagation()}
+                    data-patch-id={patch.id}
+                    onmouseenter={startNameScroll}
+                    onmouseleave={stopNameScroll}
+                    onfocus={stopNameScroll}
+                    class="name-input"
+                    class:scrolling={scrollingNameId === patch.id}
+                    title="Click to rename (Enter or click away to save)"
+                  />
+                  <div class="actions-group">
+                    {#if shouldFlagAlteredControls(patch.altered)}
+                      <!-- Non-flashing blue icon directly to the left of the save button -->
+                      <button
+                        type="button"
+                        class="row-btn altered-btn"
+                        title="View altered controls for this patch"
+                        onclick={(e) => handleOpenAlteredModal(e, patch)}
+                      >
+                        <Icon name="sliders" size={13} />
+                      </button>
+                    {/if}
+
+                    <!-- Tags -->
+                    <button
+                      type="button"
+                      class="row-btn tag-btn"
+                      class:has-tags={(patch.tags?.length ?? 0) > 0}
+                      title={patch.tags?.length
+                        ? `Tags: ${patch.tags.join(", ")}`
+                        : "Add tags"}
+                      onclick={(e) => handleOpenTagModal(e, patch)}
+                    >
+                      <Icon name="tag" size={12} />
+                    </button>
+
+                    {#if patch.fromRnd}
+                      <button
+                        type="button"
+                        class="row-btn keep-btn"
+                        title="Move to the main library"
+                        aria-label="Move to the main library"
+                        onclick={(e) => handleKeepRow(e, patch)}
+                      >
+                        <Icon name="download" size={13} />
+                      </button>
+                    {/if}
+
+                    <!-- Save (Disk) -->
+                    <button
+                      class="row-btn save-btn"
+                      class:is-saved={patch.isSaved}
+                      title={patch.isSaved
+                        ? "Saved in IndexedDB"
+                        : "Save to IndexedDB"}
+                      onclick={(e) => handleSaveRow(e, patch)}
+                    >
+                      <Icon name={patch.isSaved ? "check" : "disk"} size={13} />
+                    </button>
+
+                    <!-- Delete (Trash) -->
+                    <button
+                      class="row-btn delete-btn"
+                      title="Delete patch"
+                      onclick={(e) => handleDeleteRow(e, patch)}
+                    >
+                      <Icon name="trash" size={13} />
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+{/snippet}
 
 <div class="librarian-container">
   <!-- Librarian Header -->
@@ -929,6 +1053,13 @@
     </div>
   </div>
 
+  {#if $rndImportStore}
+    <div class="rnd-notice" class:error={$rndImportStore.error} role="status">
+      <span>{$rndImportStore.text}</span>
+      <button type="button" title="Dismiss" aria-label="Dismiss" onclick={() => rndImportStore.set(null)}>×</button>
+    </div>
+  {/if}
+
   <!-- Table Body / List -->
   <div
     class="table-wrapper"
@@ -957,108 +1088,30 @@
             <th class="col-actions">ACTIONS</th>
           </tr>
         </thead>
-        <tbody>
-          {#each filteredPatches as patch (patch.id)}
-            <tr
-              class="patch-row"
-              class:selected={$selectedPatchId === patch.id}
-              class:dragging={draggingId === patch.id}
-              class:drop-above={dropTarget?.id === patch.id &&
-                !dropTarget.after}
-              class:drop-below={dropTarget?.id === patch.id && dropTarget.after}
-              draggable={dragArmedId === patch.id}
-              onpointerdown={(e) => handleRowPointerDown(e, patch)}
-              ondragstart={(e) => handleDragStart(e, patch)}
-              ondragover={(e) => handleDragOver(e, patch)}
-              ondrop={(e) => handleDrop(e, patch)}
-              ondragend={handleDragEnd}
-              onclick={() => handleRowClick(patch)}
-            >
-              <!-- 1. SysEx String Column -->
-              <td class="col-sysex">
-                <span class="sysex-code" title={patch.sysexHex}>
-                  {patch.sysexHex}
-                </span>
-              </td>
-
-              <!-- 2. Patch Name (Editable) + 3. Actions: Altered, Tags, Save (Disk), Delete (Trash).
-                   One cell spanning both columns, so the name ends a fixed gap before the first button. -->
-              <td class="col-name-actions" colspan="2">
-                <div class="name-actions-row">
-                  <input
-                    type="text"
-                    value={patch.name}
-                    oninput={(e) =>
-                      handleNameInput(
-                        patch,
-                        (e.target as HTMLInputElement).value,
-                      )}
-                    onkeydown={(e) => handleNameKeyDown(e, patch)}
-                    onblur={(e) =>
-                      handleNameCommit(
-                        patch,
-                        (e.target as HTMLInputElement).value,
-                        e.target as HTMLInputElement,
-                      )}
-                    onclick={(e) => e.stopPropagation()}
-                    data-patch-id={patch.id}
-                    onmouseenter={startNameScroll}
-                    onmouseleave={stopNameScroll}
-                    onfocus={stopNameScroll}
-                    class="name-input"
-                    class:scrolling={scrollingNameId === patch.id}
-                    title="Click to rename (Enter or click away to save)"
-                  />
-                  <div class="actions-group">
-                    {#if shouldFlagAlteredControls(patch.altered)}
-                      <!-- Non-flashing blue icon directly to the left of the save button -->
-                      <button
-                        type="button"
-                        class="row-btn altered-btn"
-                        title="View altered controls for this patch"
-                        onclick={(e) => handleOpenAlteredModal(e, patch)}
-                      >
-                        <Icon name="sliders" size={13} />
-                      </button>
-                    {/if}
-
-                    <!-- Tags -->
-                    <button
-                      type="button"
-                      class="row-btn tag-btn"
-                      class:has-tags={(patch.tags?.length ?? 0) > 0}
-                      title={patch.tags?.length
-                        ? `Tags: ${patch.tags.join(", ")}`
-                        : "Add tags"}
-                      onclick={(e) => handleOpenTagModal(e, patch)}
-                    >
-                      <Icon name="tag" size={12} />
-                    </button>
-
-                    <!-- Save (Disk) -->
-                    <button
-                      class="row-btn save-btn"
-                      class:is-saved={patch.isSaved}
-                      title={patch.isSaved
-                        ? "Saved in IndexedDB"
-                        : "Save to IndexedDB"}
-                      onclick={(e) => handleSaveRow(e, patch)}
-                    >
-                      <Icon name={patch.isSaved ? "check" : "disk"} size={13} />
-                    </button>
-
-                    <!-- Delete (Trash) -->
-                    <button
-                      class="row-btn delete-btn"
-                      title="Delete patch"
-                      onclick={(e) => handleDeleteRow(e, patch)}
-                    >
-                      <Icon name="trash" size={13} />
-                    </button>
-                  </div>
-                </div>
+        {#if rndPatches.length > 0}
+          <tbody class="rnd-section">
+            <tr class="section-row">
+              <td colspan="3">
+                <span class="section-title">FROM RND</span>
+                <span class="section-count">{rndTotal}</span>
+                <span class="section-hint">Saved with the RND's own button</span>
               </td>
             </tr>
+            {#each rndPatches as patch (patch.id)}
+              {@render patchRow(patch)}
+            {/each}
+          </tbody>
+          {#if mainPatches.length > 0}
+            <tbody>
+              <tr class="section-row library-row">
+                <td colspan="3"><span class="section-title">LIBRARY</span></td>
+              </tr>
+            </tbody>
+          {/if}
+        {/if}
+        <tbody>
+          {#each mainPatches as patch (patch.id)}
+            {@render patchRow(patch)}
           {/each}
         </tbody>
       </table>
@@ -2380,5 +2433,83 @@
     text-align: center;
     color: #64748b;
     font-size: 12px;
+  }
+
+  /* Patterns saved with the RND's own button */
+  .section-row td {
+    padding: 8px 12px 5px;
+    border-bottom: 1px solid var(--border-box);
+  }
+
+  .section-title {
+    font-family: "Chakra Petch", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #a0aec0;
+  }
+
+  .rnd-section .section-title {
+    color: #5eead4;
+  }
+
+  .section-count {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: #5eead4;
+    color: #0b0c0e;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .section-hint {
+    margin-left: 8px;
+    font-size: 10.5px;
+    color: #94a3b8;
+  }
+
+  .patch-row.from-rnd td:first-child {
+    box-shadow: inset 3px 0 0 #5eead4;
+  }
+
+  .patch-row.from-rnd .sysex-code {
+    color: #5eead4;
+  }
+
+  .keep-btn {
+    color: #5eead4;
+  }
+
+  .keep-btn:hover {
+    border-color: #5eead4;
+  }
+
+  .rnd-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 8px 18px;
+    padding: 7px 10px;
+    border: 1px solid #5eead4;
+    border-radius: 4px;
+    background: var(--bg-sub-box);
+    font-size: 12px;
+    color: #e2e8f0;
+  }
+
+  .rnd-notice.error {
+    border-color: var(--color-orange);
+  }
+
+  .rnd-notice button {
+    border: none;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
   }
 </style>

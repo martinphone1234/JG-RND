@@ -9,6 +9,9 @@
     UI_ZOOM_DEFAULT,
     UI_ZOOM_MIN,
     UI_ZOOM_MAX,
+    connectedFirmware,
+    holdToSaveStore,
+    viewStore,
   } from "../stores";
   import { midiManager } from "../midi/midiManager";
   import Icon from "./Icon.svelte";
@@ -106,11 +109,26 @@
     isFirmwareModalOpen.set(true);
   }
 
+  // Return to factory settings
+  let resetState = $state<"closed" | "confirm" | "working" | "ok" | "failed" | "no answer">("closed");
+
+  function openReset() {
+    optionsOpen = false;
+    resetState = "confirm";
+  }
+
+  async function confirmReset() {
+    resetState = "working";
+    viewStore.set("pattern");
+    resetState = await midiManager.factoryReset();
+  }
+
   function handleWindowPointerDown(e: PointerEvent) {
     if (optionsOpen && !brandEl.contains(e.target as Node)) optionsOpen = false;
   }
 
   function handleWindowKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && resetState !== "closed" && resetState !== "working") resetState = "closed";
     if (optionsOpen && e.key === "Escape" && !zoomEditing) optionsOpen = false;
   }
 </script>
@@ -192,6 +210,41 @@
             </span>
           </div>
         </div>
+        <div class="options-section">
+          <div class="options-section-title">RND BUTTON</div>
+          <label class="option-row" class:disabled={$holdToSaveStore === null}>
+            <input
+              type="checkbox"
+              checked={$holdToSaveStore ?? false}
+              disabled={$holdToSaveStore === null}
+              onchange={(e) =>
+                midiManager.setHoldToSave((e.target as HTMLInputElement).checked)}
+            />
+            <span class="option-text">
+              <span class="option-label">Hold for 5 seconds to save</span>
+              <span class="option-hint">
+                {#if $holdToSaveStore === null}
+                  {$connectedFirmware
+                    ? "Needs editor patch 2 on the RND."
+                    : "Connect the RND to change this."}
+                {:else}
+                  On: a short press starts a new pattern when you let go. Holding
+                  saves the playing pattern on the RND until it is next connected
+                  to the editor. Off: a press starts a new pattern at once.
+                {/if}
+              </span>
+            </span>
+          </label>
+        </div>
+        <button
+          type="button"
+          class="reset-btn"
+          disabled={$holdToSaveStore === null}
+          title={$holdToSaveStore === null ? "Needs an RND with editor patch 2" : undefined}
+          onclick={openReset}
+        >
+          RETURN TO FACTORY SETTINGS
+        </button>
         <button type="button" class="firmware-btn" onclick={openFirmwareUpdate}>
           UPDATE FIRMWARE
         </button>
@@ -203,10 +256,27 @@
     </div>
   </div>
 
+  <div class="view-switch" role="group" aria-label="View">
+    <button
+      type="button"
+      class:active={$viewStore === "pattern"}
+      aria-pressed={$viewStore === "pattern"}
+      onclick={() => viewStore.set("pattern")}>PATTERN</button
+    >
+    <button
+      type="button"
+      class:active={$viewStore === "synth"}
+      aria-pressed={$viewStore === "synth"}
+      onclick={() => viewStore.set("synth")}>SYNTH PLAYER</button
+    >
+  </div>
+
   <!-- Center: Large Patch Name -->
   <div class="navbar-center-patch">
     <h2 class="patch-heading">
-      {$selectedPatch
+      {$viewStore === "synth"
+        ? "Synth Player"
+        : $selectedPatch
         ? $selectedPatch.name
         : "No Patch Selected (Press Trigger or Row)"}
     </h2>
@@ -259,6 +329,59 @@
   </div>
 </header>
 
+{#if resetState !== "closed"}
+  <div class="reset-backdrop">
+    <div class="reset-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+      <h3 id="reset-title">Return to factory settings</h3>
+      {#if resetState === "confirm" || resetState === "working"}
+        <p>
+          This undoes the changes the editor made on your RND: levels, reverb,
+          mutes, key and scale, pattern types and the button setting.
+        </p>
+        <p class="reset-warning">
+          Patterns still saved on the RND are erased and cannot be recovered.
+          Your library in this editor stays.
+        </p>
+      {:else if resetState === "ok"}
+        <p>Done. Your RND is back to its factory settings.</p>
+      {:else if resetState === "failed"}
+        <p class="reset-warning">
+          The settings were reset, but the patterns saved on the RND could not be
+          erased. Unplug the RND, plug it in and try again.
+        </p>
+      {:else}
+        <p class="reset-warning">
+          The RND did not answer, so it may not have been reset. Check the cable
+          and try again.
+        </p>
+      {/if}
+      <details>
+        <summary>To remove the editor's firmware too</summary>
+        <ol>
+          <li>Unplug the RND. Hold its BOOT button while plugging it in.</li>
+          <li>
+            Open <a href="https://updater.cymaforma.com/" target="_blank" rel="noopener noreferrer"
+              >Cyma Forma's updater</a
+            > and install the official firmware v1.4.
+          </li>
+        </ol>
+      </details>
+      <div class="reset-actions">
+        {#if resetState === "confirm" || resetState === "working"}
+          <button type="button" class="reset-cancel" disabled={resetState === "working"} onclick={() => (resetState = "closed")}
+            >CANCEL</button
+          >
+          <button type="button" class="reset-confirm" disabled={resetState === "working"} onclick={confirmReset}
+            >{resetState === "working" ? "RESETTING…" : "RESET THE RND"}</button
+          >
+        {:else}
+          <button type="button" class="reset-cancel" onclick={() => (resetState = "closed")}>CLOSE</button>
+        {/if}
+      </div>
+    </div>
+  </div>
+{/if}
+
 <style>
   .navbar {
     position: relative;
@@ -277,6 +400,7 @@
   }
 
   .brand {
+    min-width: 84px;
     position: relative;
     display: flex;
     align-items: center;
@@ -284,6 +408,7 @@
   }
 
   .brand-badge {
+    flex-shrink: 0;
     background: var(--color-orange);
     color: #0b0c0e;
     font-family: "Chakra Petch", monospace;
@@ -452,6 +577,9 @@
   }
 
   .brand-text {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -553,14 +681,12 @@
   }
 
   .navbar-center-patch {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
+    /* takes the room the buttons and selectors leave, and shortens before it would cover them */
+    flex: 1 1 0;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 12px;
-    max-width: calc(100% - 660px);
     min-width: 0;
     pointer-events: auto;
   }
@@ -576,5 +702,141 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .view-switch {
+    display: flex;
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .view-switch button {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--border-box);
+    border-radius: 3px;
+    background: var(--bg-surface);
+    color: #a0aec0;
+    font-family: "Chakra Petch", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .view-switch button:hover {
+    color: #ffffff;
+    border-color: var(--border-hover);
+  }
+
+  .view-switch button.active {
+    border-color: var(--color-orange);
+    color: var(--color-orange-text);
+  }
+
+  .reset-btn {
+    padding: 8px 10px;
+    border: 1px solid var(--border-hover);
+    border-radius: 4px;
+    background: var(--bg-surface);
+    color: #e2e8f0;
+    font-family: "Chakra Petch", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+  }
+
+  .reset-btn:hover:not(:disabled) {
+    border-color: #ffffff;
+    color: #ffffff;
+  }
+
+  .reset-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .reset-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.65);
+  }
+
+  .reset-dialog {
+    width: 420px;
+    max-width: calc(100% - 32px);
+    padding: 18px 20px;
+    border: 1px solid var(--border-hover);
+    border-radius: 6px;
+    background: var(--bg-panel);
+    color: #cbd5e1;
+    font-size: 13px;
+    line-height: 1.5;
+    user-select: text;
+  }
+
+  .reset-dialog h3 {
+    margin: 0 0 10px;
+    font-family: "Chakra Petch", monospace;
+    font-size: 16px;
+    color: #ffffff;
+  }
+
+  .reset-dialog p {
+    margin: 0 0 10px;
+  }
+
+  .reset-dialog .reset-warning {
+    color: var(--color-orange-text);
+  }
+
+  .reset-dialog summary {
+    cursor: pointer;
+    color: #a0aec0;
+  }
+
+  .reset-dialog ol {
+    margin: 6px 0 0;
+    padding-left: 20px;
+  }
+
+  .reset-dialog a {
+    color: var(--color-orange-text);
+  }
+
+  .reset-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .reset-actions button {
+    padding: 8px 14px;
+    border: 1px solid var(--border-hover);
+    border-radius: 4px;
+    background: var(--bg-surface);
+    color: #e2e8f0;
+    font-family: "Chakra Petch", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .reset-actions .reset-confirm {
+    border-color: var(--color-orange);
+    background: var(--color-orange);
+    color: #0b0c0e;
+  }
+
+  .reset-actions button:disabled {
+    opacity: 0.6;
+    cursor: default;
   }
 </style>

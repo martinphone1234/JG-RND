@@ -2,12 +2,14 @@
   import Navbar from "./lib/components/Navbar.svelte";
   import Librarian from "./lib/components/Librarian.svelte";
   import PatchEditor from "./lib/components/PatchEditor.svelte";
+  import SynthPlayer from "./lib/components/SynthPlayer.svelte";
   import FirmwareModal from "./lib/components/FirmwareModal.svelte";
   import {
     midiStore,
     midiActivityStore,
     connectedFirmware,
     isFirmwareModalOpen,
+    viewStore,
   } from "./lib/stores";
   import { LATEST_FIRMWARE_STRING } from "./lib/types";
 </script>
@@ -25,7 +27,13 @@
 
     <!-- Right Panel: Patch Editor & Hardware Controls -->
     <section class="panel-right">
-      <PatchEditor />
+      <!-- Stays in place under the player: it also works out the size of the whole app -->
+      <div class="pattern-view" inert={$viewStore === "synth"}>
+        <PatchEditor />
+      </div>
+      {#if $viewStore === "synth"}
+        <SynthPlayer />
+      {/if}
     </section>
   </main>
 
@@ -34,14 +42,14 @@
   <footer class="status-bar">
     <div class="status-left">
       <span class="status-tag"
-        >IN CONVERSATION, WE SAVE SERENDIPITY FROM THE VOID</span
+        >Knowledge is Porridge</span
       >
       <span class="status-meta">
         <a
           href="https://github.com/jgharding/JG-RND"
           target="_blank"
           rel="noopener noreferrer"
-          class="status-link">BASED ON JG-RND</a
+          class="status-link">MOC VERSION OF JG-RND</a
         >
       </span>
     </div>
@@ -137,7 +145,12 @@
     overflow: hidden;
   }
 
+  .pattern-view {
+    height: 100%;
+  }
+
   .panel-right {
+    position: relative;
     min-height: 0;
     height: 100%;
     overflow: hidden;

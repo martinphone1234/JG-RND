@@ -189,12 +189,16 @@
             </div>
             <div class="alert-content">
               {#if $connectedFirmware.needsUpdate}
-                <div class="alert-title">EDITOR PATCH NOT INSTALLED</div>
+                <div class="alert-title">
+                  {$connectedFirmware.patched ? "NEW EDITOR PATCH AVAILABLE" : "EDITOR PATCH NOT INSTALLED"}
+                </div>
                 <div class="alert-desc">
                   Your RND synthesizer is currently running <strong
                     >{$connectedFirmware.versionString}</strong
                   >. The editor needs <strong>{LATEST_FIRMWARE_STRING}</strong>; without
-                  it, reverb controls, exact rerolls and some other functions do
+                  it, {$connectedFirmware.patched
+                    ? "saving patterns with the RND's button, the synth player and the factory reset do"
+                    : "reverb controls, exact rerolls, the synth player and some other functions do"}
                   not work.
                 </div>
               {:else}

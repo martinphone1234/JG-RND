@@ -30,6 +30,10 @@ HOOKS = [
     (0x0BB62, 'b', 'hook_jack', '002c72d0'),       # cmp r4, #0; beq
     (0x21A88, 'bl', 'hook_usb_l', 0x0B65C),
     (0x21A96, 'bl', 'hook_usb_r', 0x0B65C),
+    (0x23F44, 'b', 'hook_load', '2de9f04f'),       # push.w {r4-r11, lr}
+    (0x1EF12, 'bl', 'hook_setting', '23ee220a'),   # vmul.f32 s0, s6, s5
+    (0x0DE2C, 'b', 'hook_press', '84f84836'),      # strb.w r3, [r4, #0x648]
+    (0x0D8D2, 'bl', 'hook_button', 0x0B5BC),
 ]
 
 def branch(src, dst, link):
@@ -70,6 +74,13 @@ def link(obj, addr):
                 out[p:p + 4] = branch(addr + p, a & ~1, t == 10)
             elif t == 2:                                   # ABS32
                 struct.pack_into('<I', out, p, struct.unpack_from('<I', out, p)[0] + a & 0xFFFFFFFF)
+            elif t in (47, 48):                            # THM_MOVW_ABS_NC, THM_MOVT_ABS
+                h1, h2 = struct.unpack_from('<HH', out, p)
+                add = (h1 & 15) << 12 | (h1 >> 10 & 1) << 11 | (h2 >> 12 & 7) << 8 | h2 & 0xFF
+                v = (a + (add - 0x10000 if add & 0x8000 else add)) & 0xFFFFFFFF
+                v = v >> 16 if t == 48 else v & 0xFFFF
+                struct.pack_into('<HH', out, p, h1 & 0xFBF0 | v >> 12 | (v >> 11 & 1) << 10,
+                                 h2 & 0x8F00 | (v >> 8 & 7) << 12 | v & 0xFF)
             else: raise SystemExit('relocation type %d not supported' % t)
     return bytes(out), by_name
 
@@ -96,7 +107,7 @@ def main():
         assert have == exp, 'stock bytes at %#x are %s, expected %s' % (off, have.hex(), exp.hex())
         new = branch(BASE + off, syms[name] & ~1, kind == 'bl')
         img[off:off + 4] = new; recs.append((off, new))
-    doc = dict(version='1.4.1', baseSha256=SHA, baseSize=SIZE,
+    doc = dict(version='1.4.2', baseSha256=SHA, baseSize=SIZE,
                resultSha256=hashlib.sha256(img).hexdigest(), resultSize=len(img),
                patches=[dict(offset=o, bytesHex=b.hex()) for o, b in sorted(recs)])
     p = os.path.join(HERE, '../public/firmware/rnd-v1.4-patch.json')

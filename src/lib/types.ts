@@ -32,6 +32,25 @@ export interface AlteredControls {
   engines?: { [track: number]: number | string }; // track: 0..3 -> engine index (0..7) or name
   rerolls?: (number | boolean)[];                 // indices 0..3: reroll count / PRNG state (or boolean)
   rerollSeeds?: (number | null)[];                // indices 0..3: 32-bit TRNG seed of the last reroll (SysEx 0x62)
+  sounds?: { [track: number]: SynthSound };       // track: 0..3 -> own synth settings instead of the seed's
+}
+
+/** The settings of one of the 8 synths, all 0-16383. */
+export interface SynthSound {
+  engine: number;   // index into SYNTH_ENGINES
+  values: number[]; // one per setting (see midi/synths.ts)
+  mods: number[];   // LFO amounts: LFO 1 on every target, then LFO 2 on every target
+  name?: string;    // the preset it came from; absent if it only keeps a changed engine's settings
+}
+
+export function isSynthSound(s: any): s is SynthSound {
+  const ok = (list: any) => Array.isArray(list) && list.length < 64 && list.every((v) => Number.isInteger(v) && v >= 0 && v <= 16383);
+  return !!s && Number.isInteger(s.engine) && s.engine >= 0 && s.engine < SYNTH_ENGINES.length && ok(s.values) && ok(s.mods);
+}
+
+function sameSound(a?: SynthSound, b?: SynthSound): boolean {
+  if (!a || !b) return !a && !b;
+  return a.engine === b.engine && String(a.values) === String(b.values) && String(a.mods) === String(b.mods);
 }
 
 export function getRerollCount(val: any): number {
@@ -93,6 +112,7 @@ export function hasAlteredControls(altered?: AlteredControls): boolean {
   if (altered.solos && altered.solos.some(Boolean)) return true;
   if (altered.engines && Object.keys(altered.engines).length > 0) return true;
   if (altered.rerolls && altered.rerolls.some((r) => getRerollCount(r) > 0)) return true;
+  if (altered.sounds && Object.keys(altered.sounds).length > 0) return true;
   return false;
 }
 
@@ -129,6 +149,7 @@ export function areAlteredControlsEqual(a?: AlteredControls, b?: AlteredControls
     if (aEng !== bEng) return false;
     if (getRerollCount(a.rerolls?.[i]) !== getRerollCount(b.rerolls?.[i])) return false;
     if (getRerollSeed(a.rerollSeeds?.[i]) !== getRerollSeed(b.rerollSeeds?.[i])) return false;
+    if (!sameSound(a.sounds?.[i], b.sounds?.[i])) return false;
   }
 
   for (let cc = 85; cc <= 90; cc++) {
@@ -184,6 +205,7 @@ export const CSV_COLUMNS = [
   'KEY ROOT OCTAVE',
   'MUSICAL SCALE',
   'TAGS',
+  'SOUNDS',
 ] as const;
 
 export interface PatchRecord {
@@ -200,6 +222,10 @@ export interface PatchRecord {
   originalTracks?: TrackConfig[];
   proceduralLevels?: import('./midi/procedural').ProceduralPatchLevels;
   altered?: AlteredControls; // Saved blue/modified controls
+  fromRnd?: boolean; // Saved with the RND's own button and not yet moved to the main library
+  rndId?: string;    // Id the RND gave it, so it is never imported twice
+  // Tempo and synths of a pattern saved on the RND. Whether they differ from the seed's own is only known once it loads.
+  rndState?: { bpm: number; engines: (number | null)[] };
   tags?: string[]; // Free-text library tags (CSV: one quoted TAGS cell, comma separated)
 
   // Dedicated Database & CSV export properties:
@@ -471,6 +497,8 @@ export function getDetailedAlteredList(altered?: AlteredControls): AlteredItem[]
       list.push({ category: chName, name: 'Engine', value: engVal });
     }
     const rCount = getRerollCount(altered.rerolls?.[ch]);
+    const sound = altered.sounds?.[ch];
+    if (sound) list.push({ category: chName, name: 'Synth Sound', value: sound.name ?? 'Own settings' });
     if (rCount > 0) {
       const seed = getRerollSeed(altered.rerollSeeds?.[ch]);
       const seedTxt = seed !== undefined ? ` · seed ${seed.toString(16).toUpperCase().padStart(8, '0')}` : '';
@@ -716,7 +744,7 @@ export interface ConnectedFirmwareInfo {
 // The firmware patch hosted in public/firmware, built by firmware/build.py. It holds only this project's
 // own code: the user supplies the official stock file and it is patched in the browser.
 // LATEST_FIRMWARE_PATCH must match VER_PATCH in firmware/src/patch.c.
-export const LATEST_FIRMWARE_PATCH = 1;
+export const LATEST_FIRMWARE_PATCH = 2;
 export const firmwareName = (patch: number) => `v1.4 + editor patch ${patch}`;
 export const LATEST_FIRMWARE_STRING = firmwareName(LATEST_FIRMWARE_PATCH);
 export const FIRMWARE_PATCH_FILE = 'rnd-v1.4-patch.json';
