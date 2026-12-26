@@ -52,17 +52,24 @@ access when the browser asks.
 ### Mac app
 
 On a Mac with Apple silicon (M1 or newer) and macOS 13 or newer, the editor can also be an app of its own, without a
-browser. After `npm ci`, run `npm run desktop:mac`. It needs Apple's command line tools (`xcode-select --install`) and
-downloads Electron (115 MB). It makes `release/RND-Editor-<version>-mac-arm64.dmg`, with two items in it:
+browser. Download the `.dmg` file from the [releases page](https://github.com/martinphone1234/JG-RND/releases/latest) and
+open it. It has two items in it:
 
 - **Install RND Editor** puts the app in the Applications folder. It shows the disclaimer first and asks for your Mac password.
 - **Uninstall RND Editor** moves the app to the Trash. Your library and presets stay unless you choose to remove them too.
   It is also in the app's own menu, under RND Editor.
 
-The app is not signed with an Apple certificate. If macOS blocks a copy that came from another computer, allow it under
-System Settings > Privacy & Security. The app has its own library: move patches over with EXPORT PATCHES in the browser
-and IMPORT PATCHES in the app, and synth player presets with EXPORT PRESETS and IMPORT PRESETS in the EDITOR menu. Do not use the app and the browser version at the same time,
-as both would answer the RND.
+The app is not signed with an Apple certificate, so macOS blocks the downloaded installer the first time. If you want to
+go ahead, close the message, open System Settings > Privacy & Security, scroll down and click Open Anyway. The same goes
+for the uninstaller in the download; the one in the app's menu is not affected.
+
+The app has its own library: move patches over with EXPORT PATCHES in the browser and IMPORT PATCHES in the app, and synth
+player presets with EXPORT PRESETS and IMPORT PRESETS in the EDITOR menu. Do not use the app and the browser version at the
+same time, as both would answer the RND. Updating the RND's firmware from the app has not been tested on a real RND yet; it
+has in Chrome.
+
+To build the app yourself, run `npm ci` and then `npm run desktop:mac`. It needs Apple's command line tools
+(`xcode-select --install`) and downloads Electron (115 MB). The result is in the `release` folder.
 
 ## Install the firmware
 

@@ -2,7 +2,7 @@
   "name": "rnd-editor",
   "productName": "RND Editor",
   "private": true,
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Unofficial patch librarian, editor and firmware v1.4 patcher for the Cyma Forma RND synth, based on JG-RND",
   "main": "electron/main.cjs",
   "type": "module",
@@ -71,6 +71,22 @@
         "en"
       ],
       "extraResources": [
+        {
+          "from": "LICENSE",
+          "to": "licenses/RND-Editor.txt"
+        },
+        {
+          "from": "node_modules/svelte/LICENSE.md",
+          "to": "licenses/Svelte.txt"
+        },
+        {
+          "from": "node_modules/electron/dist/LICENSE",
+          "to": "licenses/Electron.txt"
+        },
+        {
+          "from": "node_modules/electron/dist/LICENSES.chromium.html",
+          "to": "licenses/Chromium.html"
+        },
         {
           "from": "release/mac-parts/Uninstall RND Editor.app",
           "to": "Uninstall RND Editor.app"
