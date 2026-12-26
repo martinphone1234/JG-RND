@@ -2,6 +2,7 @@
   interface Props {
     label: string;
     cc?: number;
+    tag?: string; // shown instead of the CC number for controls that are not a CC
     value: number;
     defaultValue?: number;
     min?: number;
@@ -14,6 +15,7 @@
   let {
     label,
     cc,
+    tag,
     value = $bindable(100),
     defaultValue = 100,
     min = 0,
@@ -125,8 +127,8 @@
   <!-- Knob Header -->
   <div class="knob-header">
     <span class="knob-label">{label}</span>
-    {#if cc !== undefined}
-      <span class="knob-cc-badge">CC {cc}</span>
+    {#if tag || cc !== undefined}
+      <span class="knob-cc-badge">{tag ?? `CC ${cc}`}</span>
     {/if}
   </div>
 

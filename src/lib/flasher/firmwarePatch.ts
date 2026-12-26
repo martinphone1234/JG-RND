@@ -1,18 +1,18 @@
-// Applies a JG-RND patch file (public/firmware/jgpatch-0NN.json, made by make_jgpatch.py) to the
-// official stock RNDsynth-v1.3.bin. Only JG-authored bytes are hosted; the stock image comes from the user.
+// Applies our firmware patch (public/firmware/rnd-v1.4-patch.json, made by firmware/build.py) to the
+// official RNDsynth-v1.4.bin. Only this project's own code is hosted; the stock file comes from the user.
 
-export interface JgPatchRecord {
+export interface FirmwarePatchRecord {
   offset: number;
   bytesHex: string;
 }
 
-export interface JgPatchFile {
+export interface FirmwarePatchFile {
   version: string;
   baseSha256: string;
   baseSize: number;
   resultSha256: string;
   resultSize: number;
-  patches: JgPatchRecord[];
+  patches: FirmwarePatchRecord[];
 }
 
 async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
@@ -28,11 +28,10 @@ function hexToBytes(hex: string): Uint8Array {
   return bytes;
 }
 
-// Same algorithm as apply_records() in make_jgpatch.py. Both hashes are checked, so nothing
-// unverified can reach the flasher.
-export async function applyJgPatch(stock: ArrayBuffer, patch: JgPatchFile): Promise<Uint8Array> {
+// Both hashes are checked, so nothing unverified can reach the flasher.
+export async function applyFirmwarePatch(stock: ArrayBuffer, patch: FirmwarePatchFile): Promise<Uint8Array> {
   if (stock.byteLength !== patch.baseSize || (await sha256Hex(stock)) !== patch.baseSha256) {
-    throw new Error("This isn't the official RNDsynth v1.3 file. Download it again from Cyma Forma.");
+    throw new Error("This isn't the official RNDsynth v1.4 file. Download it again from Cyma Forma.");
   }
 
   const result = new Uint8Array(patch.resultSize);

@@ -3,8 +3,11 @@ import {
   SYSEX_TERMINATOR,
   type GlobalSettings,
   type TrackConfig,
-  type StorageCheck,
+  BPM_MAX,
+  BPM_MIN,
+  firmwareName,
 } from '../types';
+import type { ReverbValues } from './procedural';
 
 /**
  * Converts a Uint8Array or number array to an uppercase hex string without spaces.
@@ -50,9 +53,11 @@ type ParsedSysEx =
   | { type: 'global'; settings: GlobalSettings }
   | { type: 'track'; trackConfig: TrackConfig }
   | { type: 'rerollSeed'; track: number; seed: number }
-  | { type: 'storageCheck'; check: StorageCheck }
+  | { type: 'levels'; volumes: number[]; reverbs: number[] }
+  | { type: 'reverb'; values: ReverbValues }
   | {
       type: 'version';
+      patched: boolean;
       major: number;
       minor: number;
       patch: number;
@@ -105,7 +110,7 @@ export function parseSysExMessage(bytes: Uint8Array): ParsedSysEx | null {
         type: 'global',
         settings: {
           type: Math.min(Math.max(patchType, 0), 2),
-          bpm: Math.min(Math.max(bpm, 50), 200),
+          bpm: Math.min(Math.max(bpm, BPM_MIN), BPM_MAX),
           root: Math.min(Math.max(root, 0), 11),
           scale: Math.min(Math.max(scale, 0), 19),
         },
@@ -139,60 +144,43 @@ export function parseSysExMessage(bytes: Uint8Array): ParsedSysEx | null {
     }
 
     case 0x23: {
-      // Reroll Seed Report (JGpatch-014): F0 6F 62 78 23 <track> <s0> <s1> <s2> <s3> <s4> F7
-      if (bytes.length < 12) return null;
-      const track = bytes[5] & 0x03;
-      const seed =
-        ((bytes[6] & 0x7f) |
-          ((bytes[7] & 0x7f) << 7) |
-          ((bytes[8] & 0x7f) << 14) |
-          ((bytes[9] & 0x7f) << 21) |
-          ((bytes[10] & 0x0f) << 28)) >>> 0;
-      return { type: 'rerollSeed', track, seed };
+      // Official v1.4 capability reply (to 0x19): F0 6F 62 78 23 01 04 F7
+      if (bytes.length !== 8) return null;
+      return { type: 'version', patched: false, major: bytes[5], minor: bytes[6], patch: 0, versionString: `v${bytes[5]}.${bytes[6]} (official)`, rawHex };
     }
 
-    case 0x24: {
-      // RND STORAGE CHECK (JGpatch-019): F0 6F 62 78 24 <13 bytes> F7, 0x7F = unknown
-      if (bytes.length < 18) return null;
-      const b = (i: number) => bytes[5 + i] & 0x7f;
-      const opt = (v: number) => (v === 0x7f ? null : v);
-      return {
-        type: 'storageCheck',
-        check: {
-          ramMask: b(0),
-          savedMask: b(1),
-          recordCount: b(2) | (b(3) << 7),
-          validRecordLoaded: b(4) !== 0,
-          flashError: b(5) !== 0,
-          latestRecordMask: opt(b(6)),
-          latestRecordValid: b(7) === 1,
-          saveRequested: b(8) !== 0,
-          cc14SaveRequests: opt(b(9)),
-          recordWrites: opt(b(10)),
-          bootRestoredMask: opt(b(11)),
-          lastGenerationMask: opt(b(12)),
-          receivedAt: Date.now(),
-        },
-      };
+    case 0x28: {
+      // Mixer levels: F0 6F 62 78 28 <volume 1-4> <reverb 1-4> <flags> F7
+      if (bytes.length < 15) return null;
+      return { type: 'levels', volumes: Array.from(bytes.slice(5, 9)), reverbs: Array.from(bytes.slice(9, 13)) };
+    }
+
+    // ---- replies added by our firmware patch (firmware/src/patch.c) ----
+    case 0x60: {
+      // Version: F0 6F 62 78 60 <major> <minor> <patch> F7
+      if (bytes.length !== 9) return null;
+      return { type: 'version', patched: true, major: bytes[5], minor: bytes[6], patch: bytes[7], versionString: firmwareName(bytes[7]), rawHex };
+    }
+
+    case 0x62: {
+      // Reroll seed: F0 6F 62 78 62 <track> <s0> <s1> <s2> <s3> <s4> F7
+      if (bytes.length < 12) return null;
+      const seed =
+        (bytes[6] | (bytes[7] << 7) | (bytes[8] << 14) | (bytes[9] << 21) | ((bytes[10] & 0x0f) << 28)) >>> 0;
+      return { type: 'rerollSeed', track: bytes[5] & 0x03, seed };
+    }
+
+    case 0x68: {
+      // Reverb values as CC 85-90: F0 6F 62 78 68 <6 values> F7
+      if (bytes.length !== 12) return null;
+      return { type: 'reverb', values: Array.from(bytes.slice(5, 11)) as ReverbValues };
     }
 
     case 0x7f: {
-      // Firmware Version Response: F0 6F 62 78 7F <base_major> <base_minor> <patch_lsb> <patch_msb> F7 (10 bytes)
+      // Version reply of the original JG-RND firmware (based on v1.3)
       if (bytes.length < 10) return null;
-      const major = bytes[5] & 0x7f;
-      const minor = bytes[6] & 0x7f;
-      const patchLsb = bytes[7] & 0x7f;
-      const patchMsb = bytes[8] & 0x7f;
-      const patch = (patchLsb | (patchMsb << 7)) >>> 0;
-      const padNum = String(patch).padStart(3, '0');
-      return {
-        type: 'version',
-        major,
-        minor,
-        patch,
-        versionString: `v${major}.${minor}-JGpatch-${padNum}`,
-        rawHex,
-      };
+      const patch = bytes[7] | (bytes[8] << 7);
+      return { type: 'version', patched: false, major: bytes[5], minor: bytes[6], patch, versionString: `v${bytes[5]}.${bytes[6]}-JGpatch-${String(patch).padStart(3, '0')}`, rawHex };
     }
 
     default:
@@ -245,63 +233,43 @@ export function buildRerollTrackSysEx(trackIndex: number): Uint8Array {
   return new Uint8Array([0xf0, 0x6f, 0x62, 0x78, 0x12, trackIndex & 0x03, 0xf7]);
 }
 
-/**
- * Builds Seeded Reroll Track SysEx message (0x1A, JGpatch-014):
- * F0 6F 62 78 1A <track: 00-03> <s0> <s1> <s2> <s3> <s4> F7
- * Replays an exact reroll from the 32-bit seed previously reported via 0x23.
- */
-export function buildSeededRerollSysEx(trackIndex: number, seed: number): Uint8Array {
-  const uSeed = seed >>> 0;
-  return new Uint8Array([
-    0xf0,
-    0x6f,
-    0x62,
-    0x78,
-    0x1a,
-    trackIndex & 0x03,
-    (uSeed >> 0) & 0x7f,
-    (uSeed >> 7) & 0x7f,
-    (uSeed >> 14) & 0x7f,
-    (uSeed >> 21) & 0x7f,
-    (uSeed >> 28) & 0x0f,
-    0xf7,
-  ]);
-}
+/** Every RND message: F0 6F 62 78 <command> <data...> F7 */
+const rnd = (...body: number[]) => new Uint8Array([...SYSEX_HEADER, ...body, SYSEX_TERMINATOR]);
+const ascii = (text: string) => Array.from(text, (c) => c.charCodeAt(0) & 0x7f);
 
-/**
- * Builds RND STORAGE CHECK query (0x1C, JGpatch-019): F0 6F 62 78 1C F7
- * The RND answers with SysEx 0x24 describing where TYPES TO GENERATE is stored.
- */
-export function buildStorageCheckSysEx(): Uint8Array {
-  return new Uint8Array([0xf0, 0x6f, 0x62, 0x78, 0x1c, 0xf7]);
-}
+// ---- official v1.4 commands ----
 
-/**
- * Builds Patch Load Hold SysEx message (0x1B, JGpatch-015):
- * F0 6F 62 78 1B <00 = release | 01 = hold> F7
- * While held, the RND keeps its sequencer and voices paused and silent (reverb/master keep running),
- * so a seed plus all saved overrides can be applied before the first note. Auto-releases after ~3 s.
- */
-export function buildLoadHoldSysEx(hold: boolean): Uint8Array {
-  return new Uint8Array([0xf0, 0x6f, 0x62, 0x78, 0x1b, hold ? 0x01 : 0x00, 0xf7]);
-}
+/** Clears every lock (type, track count, key, scale, engines), so a seed loads as it was generated. */
+export const buildClearLocksSysEx = () => rnd(0x1c);
+/** Tempo; the RND limits it to 50-190 and ignores it while it follows an external clock. */
+export const buildBpmSysEx = (bpm: number) => rnd(0x1d, Math.round(bpm) & 0x7f, (Math.round(bpm) >> 7) & 0x7f);
+/** Selects and locks an engine by name. This also re-randomises its sound, so it is only a fallback. */
+export const buildOfficialEngineSysEx = (track: number, engine: string) => rnd(0x1b, track & 3, ...ascii(engine));
+/** Asks official v1.4 for its version (reply 0x23). */
+export const buildOfficialVersionSysEx = () => rnd(0x19);
 
-/**
- * Builds Direct Track Engine Selection SysEx message (0x19):
- * F0 6F 62 78 19 <track: 00-03> <engine_idx: 00-07> F7
- */
-export function buildDirectEngineSysEx(trackIndex: number, engineIndex: number): Uint8Array {
-  return new Uint8Array([
-    0xf0,
-    0x6f,
-    0x62,
-    0x78,
-    0x19,
-    trackIndex & 0x03,
-    engineIndex & 0x07,
-    0xf7,
-  ]);
-}
+// ---- commands added by our firmware patch (firmware/src/patch.c); official firmware ignores them ----
+
+/** Version inquiry (reply 0x60). */
+export const buildVersionInquirySysEx = () => rnd(0x40);
+/** Rerolls a track from a known seed, giving exactly the same sound again (reply 0x62). */
+export const buildSeededRerollSysEx = (track: number, seed: number) =>
+  rnd(0x42, track & 3, seed & 0x7f, (seed >>> 7) & 0x7f, (seed >>> 14) & 0x7f, (seed >>> 21) & 0x7f, (seed >>> 28) & 0x0f);
+/** Freezes the RND silently, so a seed and its edits load before the first note. Releases itself after ~3 s. */
+export const buildLoadHoldSysEx = (hold: boolean) => rnd(0x43, hold ? 1 : 0);
+/** Patch types the generator may pick: bit 0 looping, bit 1 drone, bit 2 jingle. Saved in the RND. */
+export const buildTypeMaskSysEx = (mask: number) => rnd(0x44, mask & 7);
+/** Selects a track's engine without touching the rest of its sound (reply 0x22). */
+export const buildDirectEngineSysEx = (track: number, engine: string) => rnd(0x45, track & 3, ...ascii(engine));
+/** While on, a new random patch first clears all locks, so edits to one patch never leak into the next. */
+export const buildSessionSysEx = (on: boolean) => rnd(0x46, on ? 1 : 0);
+/** Master reverb multiplier: 64 = x1, 127 = x2. */
+export const buildReverbMultSysEx = (value: number) => rnd(0x47, value & 0x7f);
+/** Asks for the current reverb values (reply 0x68). */
+export const buildReverbReadSysEx = () => rnd(0x48);
+
+/** Version inquiry of the original JG-RND firmware (v1.3 based), to recognise it. */
+export const buildJgVersionSysEx = () => rnd(0x7e);
 
 /**
  * Builds Track Mute SysEx message (0x16):
@@ -335,36 +303,4 @@ export function buildSoloTrackSysEx(trackIndex: number, soloed: boolean): Uint8A
     soloed ? 0x01 : 0x00,
     0xf7,
   ]);
-}
-
-/**
- * Builds Global Settings SysEx message (0x21):
- * F0 6F 62 78 21 <type> <bpm_l> <bpm_h> <root> <scale> F7
- */
-export function buildGlobalSettingsSysEx(settings: GlobalSettings): Uint8Array {
-  const bpm = Math.round(settings.bpm);
-  const bpmLow = bpm & 0x7f;
-  const bpmHigh = (bpm >> 7) & 0x7f;
-
-  return new Uint8Array([
-    0xf0,
-    0x6f,
-    0x62,
-    0x78,
-    0x21,
-    settings.type & 0x7f,
-    bpmLow,
-    bpmHigh,
-    settings.root & 0x7f,
-    settings.scale & 0x7f,
-    0xf7,
-  ]);
-}
-
-/**
- * Builds Firmware Version Inquiry SysEx message (0x7E):
- * F0 6F 62 78 7E F7
- */
-export function buildVersionInquirySysEx(): Uint8Array {
-  return new Uint8Array([0xf0, 0x6f, 0x62, 0x78, 0x7e, 0xf7]);
 }

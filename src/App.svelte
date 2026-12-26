@@ -9,15 +9,7 @@
     connectedFirmware,
     isFirmwareModalOpen,
   } from "./lib/stores";
-  import { LATEST_FIRMWARE_FILE, LATEST_FIRMWARE_STRING } from "./lib/types";
-  import { onMount } from "svelte";
-  import { APP_VERSION, appUpdate, checkForAppUpdate } from "./lib/appUpdate";
-
-  // The web version is redeployed with every release, so only the desktop apps need telling
-  const isDesktopApp = navigator.userAgent.includes("Electron");
-  onMount(() => {
-    if (isDesktopApp) checkForAppUpdate();
-  });
+  import { LATEST_FIRMWARE_STRING } from "./lib/types";
 </script>
 
 <div class="app-layout">
@@ -46,10 +38,10 @@
       >
       <span class="status-meta">
         <a
-          href="https://www.hardingmal.com"
+          href="https://github.com/jgharding/JG-RND"
           target="_blank"
           rel="noopener noreferrer"
-          class="status-link">hardingmal.com</a
+          class="status-link">BASED ON JG-RND</a
         >
       </span>
     </div>
@@ -77,28 +69,16 @@
     </div>
 
     <div class="status-right">
-      {#if isDesktopApp && $appUpdate.status === "available"}
-        <a
-          class="status-update-btn"
-          href={$appUpdate.url}
-          target="_blank"
-          rel="noopener"
-          title="Open the download page"
-        >
-          <span class="pulse-dot"></span>
-          APP UPDATE AVAILABLE: v{APP_VERSION} → {$appUpdate.latest}
-        </a>
-      {/if}
       {#if $connectedFirmware}
         {#if $connectedFirmware.needsUpdate}
           <button
             type="button"
             class="status-update-btn"
             onclick={() => isFirmwareModalOpen.set(true)}
-            title="Open JG-RND Patcher"
+            title="Open the firmware patcher"
           >
             <span class="pulse-dot"></span>
-            UPDATE AVAILABLE: {$connectedFirmware.versionString} → {LATEST_FIRMWARE_STRING}
+            PATCH AVAILABLE: {$connectedFirmware.versionString} → {LATEST_FIRMWARE_STRING}
           </button>
         {:else}
           <span class="status-info"
@@ -107,13 +87,13 @@
         {/if}
       {:else}
         <span class="status-info"
-          >JG-RND v{APP_VERSION} - FOR FIRMWARE VERSION: {LATEST_FIRMWARE_FILE}</span
+          >FOR FIRMWARE: {LATEST_FIRMWARE_STRING}</span
         >
       {/if}
     </div>
   </footer>
 
-  <!-- JG-RND Patcher (opened from UPDATE FIRMWARE in the options menu, or the status bar) -->
+  <!-- Firmware patcher (opened from UPDATE FIRMWARE in the options menu, or the status bar) -->
   <FirmwareModal />
 </div>
 

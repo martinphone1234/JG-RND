@@ -7,7 +7,7 @@
     typesToGenerateMask,
     activePatchBaseline,
   } from "../stores";
-  import { ROOT_NOTES, SCALES, PATCH_TYPES } from "../types";
+  import { BPM_MAX, BPM_MIN, ROOT_NOTES, SCALES, PATCH_TYPES } from "../types";
   import { midiManager } from "../midi/midiManager";
 
   const TYPE_LABELS = ["LOOPING", "DRONE", "JINGLE"] as const;
@@ -155,7 +155,7 @@
         <div class="control-label">
           <div class="label-title-row">
             <span>TYPES TO GENERATE</span>
-            <span class="cc-tag">CC 14 GEN FILTER</span>
+            <span class="cc-tag">GEN FILTER</span>
           </div>
           <span class="value-badge"
             >{TYPE_LABELS[$activeGlobalSettings.type] ??
@@ -207,7 +207,7 @@
         <label class="control-label" for="bpm-slider">
           <div class="label-title-row">
             <span>TEMPO / BPM</span>
-            <span class="cc-tag">SYSEX 0x21</span>
+            <span class="cc-tag">SYSEX 0x1D</span>
           </div>
           <button
             type="button"
@@ -223,8 +223,8 @@
           <input
             id="bpm-slider"
             type="range"
-            min="50"
-            max="200"
+            min={BPM_MIN}
+            max={BPM_MAX}
             step="1"
             value={$activeGlobalSettings.bpm}
             oninput={handleBpmInput}
@@ -239,7 +239,7 @@
             <span>100</span>
             <span>120</span>
             <span>150</span>
-            <span>200</span>
+            <span>190</span>
           </div>
         </div>
       </div>

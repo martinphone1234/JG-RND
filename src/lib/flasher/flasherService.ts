@@ -1,12 +1,10 @@
 // @ts-nocheck
 import { dfu } from './dfu.js';
 import { dfuse } from './dfuse.js';
-import { applyJgPatch, type JgPatchFile } from './jgPatch';
+import { applyFirmwarePatch, type FirmwarePatchFile } from './firmwarePatch';
 import {
-  FIRMWARE_SWITCH,
-  LATEST_FIRMWARE_FILE,
-  LATEST_FIRMWARE_PATCH_FILE,
-  LATEST_FIRMWARE_STRING
+  FIRMWARE_PATCH_FILE,
+  STOCK_FIRMWARE_FILE
 } from '../types';
 
 export interface FlasherState {
@@ -121,16 +119,16 @@ class FlasherService {
     };
   }
 
-  // Patcher mode (FIRMWARE_SWITCH = false): turn the user's stock RNDsynth-v1.3.bin into the
-  // latest JG build. Throws with a user-facing message if the file or the result fails verification.
+  // Turns the user's official v1.4 file into the patched build. Throws with a user-facing message if
+  // the file or the result fails verification.
   public async patchStockFirmware(stock: ArrayBuffer): Promise<ArrayBuffer> {
-    const patchUrl = `${import.meta.env.BASE_URL}firmware/${LATEST_FIRMWARE_PATCH_FILE}`;
+    const patchUrl = `${import.meta.env.BASE_URL}firmware/${FIRMWARE_PATCH_FILE}`;
     const resp = await fetch(patchUrl);
     if (!resp.ok) {
       throw new Error(`Failed to load patch file from ${patchUrl} (${resp.status})`);
     }
-    const patch: JgPatchFile = await resp.json();
-    const patched = await applyJgPatch(stock, patch);
+    const patch: FirmwarePatchFile = await resp.json();
+    const patched = await applyFirmwarePatch(stock, patch);
     return patched.buffer;
   }
 
@@ -239,18 +237,8 @@ class FlasherService {
       if (customFirmwareBuffer && customFirmwareBuffer.byteLength > 0) {
         firmwareBuffer = customFirmwareBuffer;
         this.addLog(`Using ${payloadLabel ?? 'custom firmware payload'} (${(firmwareBuffer.byteLength / 1024).toFixed(1)} KB)`);
-      } else if (!FIRMWARE_SWITCH) {
-        throw new Error(`Choose your stock RNDsynth-v1.3.bin first; it is patched to ${LATEST_FIRMWARE_STRING} before flashing.`);
       } else {
-        this.updateState({ stepText: 'Loading latest JG-RND firmware...' });
-        const firmwareUrl = `${import.meta.env.BASE_URL}firmware/${LATEST_FIRMWARE_FILE}`;
-        this.addLog(`Fetching firmware from ${firmwareUrl}...`);
-        const resp = await fetch(firmwareUrl);
-        if (!resp.ok) {
-          throw new Error(`Failed to load firmware binary from ${firmwareUrl} (${resp.status})`);
-        }
-        firmwareBuffer = await resp.arrayBuffer();
-        this.addLog(`Loaded firmware ${LATEST_FIRMWARE_STRING} (${(firmwareBuffer.byteLength / 1024).toFixed(1)} KB)`);
+        throw new Error(`Choose your official ${STOCK_FIRMWARE_FILE} first.`);
       }
 
       this.updateState({

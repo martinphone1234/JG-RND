@@ -1,5 +1,6 @@
 import { writable, derived, get } from 'svelte/store';
-import type { PatchRecord, GlobalSettings, TrackConfig, MidiPortInfo, ActivePatchBaseline, AlteredControls, ConnectedFirmwareInfo, StorageCheck } from './types';
+import type { PatchRecord, GlobalSettings, TrackConfig, MidiPortInfo, ActivePatchBaseline, AlteredControls, ConnectedFirmwareInfo } from './types';
+import { DEFAULT_LEVEL, type ProceduralPatchLevels, type ReverbValues } from './midi/procedural';
 import { hasAlteredControls, areAlteredControlsEqual, getRerollCount, getRerollSeed, syncFlatFieldsFromAltered, resolveEngineIndex, resolveEngineName, SYNTH_ENGINES } from './types';
 
 interface MidiState {
@@ -70,12 +71,12 @@ export const activeTracks = writable<TrackConfig[]>([
 ]);
 
 // Master MIDI CC controls (Channel 1)
-export const masterVolumeStore = writable<number>(100);    // MASTER VOLUME: CC 7 (0-127)
-export const masterReverbMultStore = writable<number>(64); // MASTER REV MULT: CC 91 (0-127, 64 = unity)
+export const masterVolumeStore = writable<number>(DEFAULT_LEVEL); // MASTER VOLUME: CC 7 (0-127, 64 = x1)
+export const masterReverbMultStore = writable<number>(64); // MASTER REV MULT (0-127, 64 = x1)
 
 // Track / Channel MIDI CC controls (Channels 2-5 for CH 1-4)
-export const trackVolumesStore = writable<number[]>([100, 100, 100, 100]); // CC 7 (0-127)
-export const trackReverbsStore = writable<number[]>([64, 64, 64, 64]);      // CC 91 (0-127, nominal stock send = 64)
+export const trackVolumesStore = writable<number[]>([64, 64, 64, 64]); // CC 7 (0-127, 64 = x1)
+export const trackReverbsStore = writable<number[]>([64, 64, 64, 64]);      // CC 91 (0-127, 64 = the seed's own send)
 
 // REVERB CONTROLS: the 6 internal DSP reverb parameters (CC 85-90, Channel 1), defaults drawn from the seed
 export const reverbPredelayStore = writable<number>(0);    // PRE-DELAY    CC 85
@@ -92,15 +93,15 @@ export const isPatchLoadingStore = writable<boolean>(false);
 // True while a recalled patch's seed dump is arriving (its engines are not confirmed yet)
 export const isSeedDumpPendingStore = writable<boolean>(false);
 
-// Procedural patch calculation store (calculated from active patch seed via MT19937)
-export const activeProceduralLevels = writable<import('./midi/procedural').ProceduralPatchLevels | null>(null);
+// Default levels of the active patch (what "unedited" means for each knob)
+export const activeProceduralLevels = writable<ProceduralPatchLevels | null>(null);
 
 /**
  * Centrally updates all mixer, track send, and 6 DSP reverb stores from procedural patch calculation.
  */
-export function applyProceduralPatchLevels(procedural: import('./midi/procedural').ProceduralPatchLevels) {
+export function applyProceduralPatchLevels(procedural: ProceduralPatchLevels) {
   activeProceduralLevels.set(procedural);
-  // masterVolumeStore is intentionally preserved across patch changes to match persistent hardware master volume
+  // masterVolumeStore is kept across patch changes; the MIDI manager re-sends it, because loading a seed resets it
   trackVolumesStore.set([...procedural.trackVolumesCC]);
   masterReverbMultStore.set(procedural.masterReverbCC);
   trackReverbsStore.set([...procedural.trackReverbsCC]);
@@ -111,6 +112,36 @@ export function applyProceduralPatchLevels(procedural: import('./midi/procedural
   reverbDecayStore.set(procedural.decayCC);
   reverbDecayKnobStore.set(procedural.decayCC);
   reverbRoomSizeStore.set(procedural.roomSizeCC);
+}
+
+/**
+ * Takes the reverb values the RND reported for the active patch as its defaults. Knobs that have not been
+ * edited move to them; edited ones stay where they are.
+ */
+export function applyReportedReverb(values: ReverbValues, altered?: AlteredControls): void {
+  const old = get(activeProceduralLevels);
+  if (!old) return;
+  const [predelayCC, toneCC, diffusion1CC, diffusion2CC, roomSizeCC, decayCC] = values;
+  const knobs = [
+    [85, reverbPredelayStore, old.predelayCC],
+    [86, reverbToneStore, old.toneCC],
+    [87, reverbDiffusion1Store, old.diffusion1CC],
+    [88, reverbDiffusion2Store, old.diffusion2CC],
+    [89, reverbRoomSizeStore, old.roomSizeCC],
+    [90, reverbDecayKnobStore, old.decayCC],
+  ] as const;
+  knobs.forEach(([cc, store, oldDefault], i) => {
+    if (altered?.reverbParams?.[cc] === undefined && get(store) === oldDefault) {
+      store.set(values[i]);
+      if (cc === 90) reverbDecayStore.set(values[i]);
+    }
+  });
+  const levels = { ...old, reverbKnown: true, predelayCC, toneCC, diffusion1CC, diffusion2CC, roomSizeCC, decayCC };
+  activeProceduralLevels.set(levels);
+  const activeId = get(selectedPatchId);
+  patchesStore.update((list) =>
+    list.map((p) => (p.id === activeId && p.seed === levels.seed ? { ...p, proceduralLevels: levels } : p))
+  );
 }
 
 // Active patch baseline for tracking default vs modified states
@@ -127,8 +158,8 @@ export function markTrackRerolled(trackIndex: number) {
   });
 }
 
-// 32-bit TRNG seed of each track's most recent reroll, reported by the RND via SysEx 0x23 (JGpatch-014).
-// Replaying it with SysEx 0x1A regenerates the exact same rerolled timbre, whatever engine it landed on.
+// 32-bit TRNG seed of each track's most recent reroll, reported by the RND via SysEx 0x62.
+// Replaying it with SysEx 0x42 regenerates the exact same rerolled timbre, whatever engine it landed on.
 export const rerollSeedsStore = writable<(number | null)[]>([null, null, null, null]);
 
 export function setTrackRerollSeed(trackIndex: number, seed: number) {
@@ -263,9 +294,9 @@ export function collectCurrentAlteredControls(): AlteredControls {
     altered.scale = globals.scale;
   }
 
-  // Master Volume (CC 7 Ch 1) - default 100
+  // Master Volume (CC 7 Ch 1)
   const mVol = get(masterVolumeStore);
-  if (mVol !== 100) {
+  if (mVol !== DEFAULT_LEVEL) {
     altered.masterVolume = mVol;
   }
 
@@ -283,7 +314,7 @@ export function collectCurrentAlteredControls(): AlteredControls {
   const rerollSeeds = get(rerollSeedsStore);
   for (let ch = 0; ch < 4; ch++) {
     // Volume
-    const defVol = proc?.trackVolumesCC?.[ch] ?? 100;
+    const defVol = proc?.trackVolumesCC?.[ch] ?? DEFAULT_LEVEL;
     if (trackVols[ch] !== defVol) {
       if (!altered.trackVolumes) altered.trackVolumes = {};
       altered.trackVolumes[ch] = trackVols[ch];
@@ -542,7 +573,7 @@ uiZoomStore.subscribe((zoom) => {
   document.documentElement.style.setProperty('--ui-scale', String(zoom));
 });
 
-// TYPES TO GENERATE (CC 14 mask: bit 0 = Looping, bit 1 = Drone, bit 2 = Jingle)
+// TYPES TO GENERATE (mask: bit 0 = Looping, bit 1 = Drone, bit 2 = Jingle)
 const TYPES_TO_GENERATE_KEY = 'rnd_type_filter';
 
 function createTypesToGenerateStore() {
@@ -628,11 +659,9 @@ export function flashRxLed() {
   rxTimer = window.setTimeout(() => midiActivityStore.update((s) => ({ ...s, rx: false })), 120);
 }
 
-// JG-RND Patcher (firmware dialog) visibility
+// Firmware patcher dialog visibility
 export const isFirmwareModalOpen = writable<boolean>(false);
 
 // Connected Synthesizer Detected Firmware Version
 export const connectedFirmware = writable<ConnectedFirmwareInfo | null>(null);
 
-// Last RND STORAGE CHECK readout (JGpatch-019 SysEx 0x24)
-export const storageCheckStore = writable<StorageCheck | null>(null);

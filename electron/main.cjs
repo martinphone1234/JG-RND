@@ -1,7 +1,7 @@
-// JG-RND desktop app: wraps the built web app (dist/) in Electron so Web MIDI (SysEx), WebUSB
+// Desktop app: wraps the built web app (dist/) in Electron so Web MIDI (SysEx), WebUSB
 // (DFU firmware flasher) and IndexedDB work exactly as in Chrome, on Windows, macOS and Linux.
 //
-// The app is served from a custom app://jg-rnd/ origin (not file://) so it is a secure context
+// The app is served from a custom app://rnd-editor/ origin (not file://) so it is a secure context
 // (needed for Web MIDI / WebUSB), fetch() of public/firmware/*.json works, and the library's
 // IndexedDB / localStorage keep one stable origin between launches.
 
@@ -10,7 +10,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 const SCHEME = "app";
-const HOST = "jg-rnd";
+const HOST = "rnd-editor";
 const DIST_DIR = path.join(__dirname, "..", "dist");
 
 protocol.registerSchemesAsPrivileged([
@@ -69,7 +69,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: "#0b0c0e",
-    title: "JG-RND",
+    title: "RND Editor",
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,

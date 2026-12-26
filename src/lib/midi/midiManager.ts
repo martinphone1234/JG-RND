@@ -32,22 +32,30 @@ import {
   reverbDecayKnobStore,
   connectedFirmware,
   isFirmwareModalOpen,
-  storageCheckStore,
+  activeProceduralLevels,
+  applyReportedReverb,
 } from '../stores';
-import { calculateProceduralLevels } from './procedural';
+import { DEFAULT_LEVEL, makePatchLevels, patchLevels } from './procedural';
 import {
-  buildGenerateSeedSysEx,
-  buildGlobalSettingsSysEx,
-  buildMuteTrackSysEx,
-  buildRerollTrackSysEx,
-  buildSeededRerollSysEx,
-  buildLoadHoldSysEx,
-  buildStorageCheckSysEx,
+  buildBpmSysEx,
+  buildClearLocksSysEx,
   buildDirectEngineSysEx,
-  buildVersionInquirySysEx,
+  buildGenerateSeedSysEx,
+  buildJgVersionSysEx,
+  buildLoadHoldSysEx,
+  buildMuteTrackSysEx,
+  buildOfficialEngineSysEx,
+  buildOfficialVersionSysEx,
+  buildRerollTrackSysEx,
+  buildReverbMultSysEx,
+  buildReverbReadSysEx,
   buildSeedSysEx,
+  buildSeededRerollSysEx,
+  buildSessionSysEx,
   buildSoloTrackSysEx,
   buildTriggerSysEx,
+  buildTypeMaskSysEx,
+  buildVersionInquirySysEx,
   hexToBytes,
   parseSysExMessage,
 } from './sysex';
@@ -64,6 +72,8 @@ import {
   getRerollSeed,
   topSortOrders,
   LATEST_FIRMWARE_PATCH,
+  BPM_MAX,
+  BPM_MIN,
   type ConnectedFirmwareInfo,
   type MidiPortInfo,
   type PatchRecord,
@@ -103,18 +113,51 @@ class MidiManager {
   // engines in that window are the seed's authentic engines.
   private seedDumpPatchId: string | null = null;
   private incomingSysexResolvers: Array<() => void> = [];
-  private versionQueryTimer: number | null = null;
-  private versionRetryTimer: number | null = null;
-  private stockProbeTimer: number | null = null;
-  // Set once the 0x7E version inquiry window has passed with no 0x7F reply (no JGpatch firmware answered)
+  // Bumped to abandon a firmware check that is still running (new port, disconnect)
+  private versionCheckToken = 0;
+  // Set once the version inquiries have passed unanswered (firmware older than v1.4)
   private versionCheckExpired: boolean = false;
-  // While > now, RND SysEx is the reply to our stock-detection probe (0x18) and must not be ingested
+  private reverbReadTimer: number | null = null;
+  // While > now, RND SysEx is the reply to our old-firmware probe (0x18) and must not be ingested
   private stockProbeUntil: number = 0;
   private hasPromptedFirmwareUpdate: boolean = false;
 
   constructor() {
     this.queue = new MidiTransmissionQueue(30); // 30ms rate limit
     this.queue.setSendHandler(this.rawSend.bind(this));
+    // The RND's own button goes back to normal v1.4 behaviour (locks are kept) when the editor closes
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => {
+        if (this.isPatched()) this.rawSend(buildSessionSysEx(false));
+      });
+    }
+  }
+
+  /** True when the connected RND runs our v1.4 patch, so every editor feature works. */
+  private isPatched(): boolean {
+    return get(connectedFirmware)?.patched ?? false;
+  }
+
+  /**
+   * Loads a seed exactly as it was generated and asks for the result. Firmware v1.4 keeps locks (key,
+   * scale, engines...) from patch to patch, so they are cleared first. Loading also resets all levels,
+   * including the master volume, which is put back unless `masterVolume` says otherwise.
+   */
+  private async sendSeed(seedMsg: Uint8Array, masterVolume: number): Promise<void> {
+    await this.rawSend(buildClearLocksSysEx());
+    await this.rawSend(buildReverbMultSysEx(DEFAULT_LEVEL));
+    await this.rawSend(seedMsg);
+    if (masterVolume !== DEFAULT_LEVEL) await this.sendControlChange(1, 7, masterVolume);
+    await this.rawSend(buildTriggerSysEx());
+  }
+
+  /** Reads the patch's reverb values from the RND once its dump has arrived (reply handled as 'reverb'). */
+  private scheduleReverbRead(): void {
+    if (this.reverbReadTimer !== null) clearTimeout(this.reverbReadTimer);
+    this.reverbReadTimer = window.setTimeout(() => {
+      this.reverbReadTimer = null;
+      if (this.isPatched()) this.rawSend(buildReverbReadSysEx());
+    }, 120);
   }
 
   public cancelResetSession(): void {
@@ -138,7 +181,7 @@ class MidiManager {
 
   /**
    * Waits for the RND synth to completely finish its response dump to a patch seed.
-   * When 0x10 is sent, the synth responds with a burst: 0x10, 0x20, 0x21, and 0x22 for each active track.
+   * A dump request (0x18) is answered with a burst: 0x10, 0x20, 0x21, 0x25-0x28 and 0x22 / 0x24 per active track.
    * This function collects incoming messages and waits for an idle period (settleMs, default 65ms)
    * after the last message, with an overall timeout fallback (maxTimeoutMs, default 300ms).
    */
@@ -177,11 +220,11 @@ class MidiManager {
 
   /**
    * Loads a patch from the librarian:
-   * 1. Sends the patch SysEx (0x10) to the RND synth.
+   * 1. Clears locks, sends the patch SysEx (0x10) to the RND synth and requests a dump (0x18).
    * 2. Waits for RND to send SysEx back (idle 65 ms, 300 ms timeout safeguard).
    * 3. Sequentially sends all saved altered states through the rate-limited transmission queue.
    *
-   * Patches with altered controls are loaded under a Load Hold (SysEx 0x1B, JGpatch-015): the RND keeps
+   * Patches with altered controls are loaded under a Load Hold (SysEx 0x43): the RND keeps
    * its sequencer and voices paused and silent from before the seed until the last override has been sent,
    * so the original random patch is never heard and no drone / jingle onset is missed.
    */
@@ -207,7 +250,8 @@ class MidiManager {
     // Clear any pending messages from a previous patch to avoid race conditions
     this.queue.clear();
 
-    const needsHold = !!patch.altered && hasAlteredControls(patch.altered);
+    const masterVolume = patch.altered?.masterVolume ?? get(masterVolumeStore);
+    const needsHold = (!!patch.altered && hasAlteredControls(patch.altered)) || masterVolume !== DEFAULT_LEVEL;
     let holdActive = false;
 
     try {
@@ -219,7 +263,7 @@ class MidiManager {
         const bytes = hexToBytes(patch.sysexHex);
         this.seedDumpPatchId = patchId;
         isSeedDumpPendingStore.set(true);
-        await this.rawSend(bytes);
+        await this.sendSeed(bytes, masterVolume);
       }
 
       // Wait for RND synth to completely finish generating and dumping patch telemetry
@@ -232,9 +276,17 @@ class MidiManager {
       // Guard: Did user select another patch while waiting?
       if (this.currentLoadingPatchId !== patchId) return;
 
+      // The seed's own reverb values, read before any saved reverb edits are applied
+      if (this.isPatched()) {
+        const reply = this.waitForPatchResponse(5, 200);
+        await this.rawSend(buildReverbReadSysEx());
+        await reply;
+        if (this.currentLoadingPatchId !== patchId) return;
+      }
+
       const alt = patch.altered;
       if (alt && hasAlteredControls(alt)) {
-        // 0. Exact rerolls (Seeded Reroll SysEx 0x1A, JGpatch-014). Replayed first, straight after the seed,
+        // 0. Exact rerolls (Seeded Reroll SysEx 0x42). Replayed first, straight after the seed,
         // so the track regenerates from the same state it was originally rerolled from; engine, volume
         // and reverb alterations below are then layered on top exactly as before.
         for (let ch = 0; ch < 4; ch++) {
@@ -242,7 +294,7 @@ class MidiManager {
           const rerollSeed = getRerollSeed(alt.rerollSeeds?.[ch]);
           if (getRerollCount(alt.rerolls?.[ch]) > 0 && rerollSeed !== undefined) {
             const rerollMsg = buildSeededRerollSysEx(ch, rerollSeed);
-            await this.queue.enqueue(rerollMsg, `CH ${ch + 1} Seeded Reroll (0x1A) seed=${rerollSeed.toString(16)}`);
+            await this.queue.enqueue(rerollMsg, `CH ${ch + 1} Seeded Reroll (0x42) seed=${rerollSeed.toString(16)}`);
           }
         }
 
@@ -252,7 +304,7 @@ class MidiManager {
           const currentGlobals = get(activeGlobalSettings);
           const updatedGlobals: GlobalSettings = { ...currentGlobals, bpm: alt.bpm };
           activeGlobalSettings.set(updatedGlobals);
-          const bpmMsg = buildGlobalSettingsSysEx(updatedGlobals);
+          const bpmMsg = buildBpmSysEx(alt.bpm);
           await this.queue.enqueue(bpmMsg, `Altered BPM = ${alt.bpm}`);
         }
 
@@ -282,21 +334,13 @@ class MidiManager {
           await this.queue.enqueue(noteOffMsg, `Altered Root/Octave Note Off`);
         }
 
-        // 4. Master Volume (CC 7 Ch 1)
-        if (alt.masterVolume !== undefined) {
-          if (this.currentLoadingPatchId !== patchId) return;
-          const mVolMsg = new Uint8Array([0xb0, 7, alt.masterVolume & 0x7f]);
-          await this.queue.enqueue(mVolMsg, `Altered Master Volume = ${alt.masterVolume}`);
-        }
-
-        // 5. Master Reverb Multiplier (CC 91 Ch 1)
+        // 4. Master Reverb Multiplier (the master volume was sent with the seed)
         if (alt.masterReverb !== undefined) {
           if (this.currentLoadingPatchId !== patchId) return;
-          const mRevMsg = new Uint8Array([0xb0, 91, alt.masterReverb & 0x7f]);
-          await this.queue.enqueue(mRevMsg, `Altered Master Reverb = ${alt.masterReverb}`);
+          await this.queue.enqueue(this.masterReverbMsg(alt.masterReverb), `Altered Master Reverb = ${alt.masterReverb}`);
         }
 
-        // 6. CH 1 - 4 Controls (Volume, Reverb, Mute, Solo)
+        // 5. CH 1 - 4 Controls (Volume, Reverb, Mute, Solo)
         for (let ch = 0; ch < 4; ch++) {
           if (this.currentLoadingPatchId !== patchId) return;
           const midiCh = ch + 1; // Channel 2 to 5 (0xb1 to 0xb4)
@@ -325,7 +369,7 @@ class MidiManager {
           }
         }
 
-        // 7. Track Engines (Direct Engine Select via SysEx 0x19 - non-randomizing & clickless)
+        // 6. Track Engines (non-randomizing & clickless on patched firmware)
         for (let ch = 0; ch < 4; ch++) {
           if (this.currentLoadingPatchId !== patchId) return;
           const rCount = getRerollCount(alt.rerolls?.[ch]);
@@ -337,13 +381,12 @@ class MidiManager {
             const curEngineName = curTrack?.engine || get(activePatchBaseline)?.enginePerTrack?.[ch] || 'Subtractive';
             const curIdx = resolveEngineIndex(curEngineName);
             if (targetIdx >= 0 && (curIdx !== targetIdx || rCount > 0)) {
-              const engineMsg = buildDirectEngineSysEx(ch, targetIdx);
-              await this.queue.enqueue(engineMsg, `CH ${ch + 1} Set Engine to ${engName} (Direct 0x19)`);
+              await this.queue.enqueue(this.engineMsg(ch, engName), `CH ${ch + 1} Set Engine to ${engName}`);
             }
           }
         }
 
-        // 8. 6 DSP Reverb controls (CC 85 - 90 on Ch 1)
+        // 7. 6 DSP Reverb controls (CC 85 - 90 on Ch 1)
         if (alt.reverbParams) {
           for (const cc of [85, 86, 87, 88, 89, 90]) {
             if (this.currentLoadingPatchId !== patchId) return;
@@ -357,7 +400,7 @@ class MidiManager {
 
         // Every override is queued ahead of this, so the RND applies them all before playback resumes
         if (this.currentLoadingPatchId !== patchId) return;
-        await this.queue.enqueue(buildLoadHoldSysEx(false), 'Release Load Hold (0x1B)');
+        await this.queue.enqueue(buildLoadHoldSysEx(false), 'Release Load Hold (0x43)');
         holdActive = false;
 
         // Wait for all queued messages to finish transmitting to the RND
@@ -569,8 +612,6 @@ class MidiManager {
           this.handleDisconnect();
         }
       };
-      // Synchronize TYPES TO GENERATE to the RND (CC 14)
-      this.setTypesToGenerate(get(typesToGenerateMask));
       this.checkAndQueryFirmware();
     } else {
       this.currentOutputPort = null;
@@ -578,92 +619,72 @@ class MidiManager {
     }
   }
 
-  /** Cancels any pending firmware version check / stock-firmware probe timers. */
-  private clearVersionTimers(): void {
-    for (const t of [this.versionQueryTimer, this.versionRetryTimer, this.stockProbeTimer]) {
-      if (t !== null) clearTimeout(t);
-    }
-    this.versionQueryTimer = null;
-    this.versionRetryTimer = null;
-    this.stockProbeTimer = null;
-  }
-
   public handleDisconnect(): void {
-    this.clearVersionTimers();
+    this.versionCheckToken++;
     this.hasPromptedFirmwareUpdate = false;
     this.versionCheckExpired = false;
     this.stockProbeUntil = 0;
     connectedFirmware.set(null);
   }
 
-  /**
-   * Marks the connected RND as running stock factory v1.3 (no SysEx 0x7E version support)
-   * and opens the JG-RND Patcher once.
-   */
-  private markStockFirmware(): void {
-    const stockInfo: ConnectedFirmwareInfo = {
-      detected: true,
-      major: 1,
-      minor: 3,
-      patch: 0,
-      versionString: 'v1.3 Stock Factory',
-      isUpToDate: false,
-      needsUpdate: true,
-    };
-    connectedFirmware.set(stockInfo);
-    if (!this.hasPromptedFirmwareUpdate) {
+  /** Records the connected firmware and, once per connection, offers the patcher if it is not ours. */
+  private setFirmware(info: Pick<ConnectedFirmwareInfo, 'patched' | 'major' | 'minor' | 'patch' | 'versionString'>): void {
+    const isUpToDate = info.patched && info.patch === LATEST_FIRMWARE_PATCH;
+    connectedFirmware.set({ ...info, detected: true, isUpToDate, needsUpdate: !isUpToDate });
+    if (!isUpToDate && !this.hasPromptedFirmwareUpdate) {
       this.hasPromptedFirmwareUpdate = true;
       isFirmwareModalOpen.set(true);
     }
   }
 
-  public checkAndQueryFirmware(): void {
-    if (!this.currentInputPort || !this.currentOutputPort) return;
+  /** An RND that answers dumps but no version inquiry: official firmware from before v1.4. */
+  private markOldFirmware(): void {
+    this.setFirmware({ patched: false, major: 1, minor: 3, patch: 0, versionString: 'v1.3 or older (official)' });
+  }
 
-    this.clearVersionTimers();
+  /**
+   * Finds out which firmware is connected by asking in turn: our patch (0x40), the original JG-RND
+   * firmware (0x7E), official v1.4 (0x19). Each ignores the questions meant for the ones before it.
+   */
+  public async checkAndQueryFirmware(): Promise<void> {
+    if (!this.currentInputPort || !this.currentOutputPort) return;
+    const token = ++this.versionCheckToken;
+    const answered = async (ms: number) => {
+      await new Promise((res) => setTimeout(res, ms));
+      return token !== this.versionCheckToken || !!get(connectedFirmware);
+    };
     this.versionCheckExpired = false;
 
-    // Query firmware version with a 200ms delay after connection
-    this.versionQueryTimer = window.setTimeout(async () => {
-      this.versionQueryTimer = null;
-      await this.queryFirmwareVersion();
+    if (await answered(200)) return;
+    for (const inquiry of [
+      buildVersionInquirySysEx(),
+      buildVersionInquirySysEx(), // asked twice: the RND may still be starting up
+      buildJgVersionSysEx(),
+      buildOfficialVersionSysEx(),
+    ]) {
+      await this.rawSend(inquiry);
+      if (await answered(600)) return;
+    }
 
-      // Retry once after 1200ms if no response received yet
-      this.versionRetryTimer = window.setTimeout(async () => {
-        this.versionRetryTimer = null;
-        if (!get(connectedFirmware)) {
-          await this.queryFirmwareVersion();
-
-          // After another 1200ms (2.6s total) with no 0x7F reply, no JGpatch firmware is answering.
-          // Stock factory v1.3 ignores 0x7E but does answer the 0x18 dump request, so probe with it:
-          // any genuine RND SysEx reply proves an RND on stock firmware (see handleIncomingBytes).
-          this.stockProbeTimer = window.setTimeout(async () => {
-            this.stockProbeTimer = null;
-            if (get(connectedFirmware)) return;
-            this.versionCheckExpired = true;
-            const inName = this.currentInputPort?.name?.toLowerCase() || '';
-            const outName = this.currentOutputPort?.name?.toLowerCase() || '';
-            if (inName.includes('rnd') || outName.includes('rnd')) {
-              this.markStockFirmware();
-              return;
-            }
-            this.stockProbeUntil = Date.now() + 1000;
-            await this.rawSend(buildTriggerSysEx());
-          }, 1200);
-        }
-      }, 1200);
-    }, 200);
+    // Nothing answered. Older official firmware still answers a dump request, so probe with that.
+    this.versionCheckExpired = true;
+    const names = `${this.currentInputPort?.name} ${this.currentOutputPort?.name}`.toLowerCase();
+    if (names.includes('rnd')) {
+      this.markOldFirmware();
+      return;
+    }
+    this.stockProbeUntil = Date.now() + 1000;
+    await this.rawSend(buildTriggerSysEx());
   }
 
-  /** READ RND STORAGE: asks the RND (JGpatch-019+) where TYPES TO GENERATE is stored (reply: 0x24). */
-  public async requestStorageCheck(): Promise<void> {
-    storageCheckStore.set(null);
-    await this.rawSend(buildStorageCheckSysEx());
+  /** Master reverb control: a true multiplier on our firmware, the plain master reverb CC on official. */
+  private masterReverbMsg(value: number): Uint8Array {
+    return this.isPatched() ? buildReverbMultSysEx(value) : new Uint8Array([0xb0, 91, value & 0x7f]);
   }
 
-  public async queryFirmwareVersion(): Promise<void> {
-    const msg = buildVersionInquirySysEx();
-    await this.rawSend(msg);
+  /** Engine select. Official firmware can only do this by also re-randomising the track's sound. */
+  private engineMsg(track: number, engine: string): Uint8Array {
+    return this.isPatched() ? buildDirectEngineSysEx(track, engine) : buildOfficialEngineSysEx(track, engine);
   }
 
   /**
@@ -685,14 +706,15 @@ class MidiManager {
    */
   public handleIncomingBytes(bytes: Uint8Array): void {
     flashRxLed();
-    this.notifyIncomingSysex();
     const parsed = parseSysExMessage(bytes);
     if (!parsed) return;
+    // Only RND messages count: MIDI clock arriving in between must not look like more of a dump
+    this.notifyIncomingSysex();
 
-    // Stock factory v1.3 detection: valid RND SysEx but no 0x7F version reply within the inquiry window.
+    // RND SysEx, but no version reply within the inquiry window: firmware older than v1.4.
     // This also catches a dump triggered later from the RND's own button.
     if (parsed.type !== 'version' && this.versionCheckExpired && !get(connectedFirmware)) {
-      this.markStockFirmware();
+      this.markOldFirmware();
     }
     // Swallow the reply to our own 0x18 probe so it is not ingested into the Librarian
     if (parsed.type !== 'version' && Date.now() < this.stockProbeUntil) return;
@@ -745,18 +767,11 @@ class MidiManager {
             this.resetSeedTimer = null;
           }
           const seedToResend = parsed.seed;
-          setTimeout(async () => {
-            const reSendMsg = buildSeedSysEx(seedToResend);
-            await this.rawSend(reSendMsg);
-          }, 80);
+          setTimeout(() => this.sendSeed(buildSeedSysEx(seedToResend), DEFAULT_LEVEL), 80);
         }
 
         const currentPatches = get(patchesStore);
         const cleanIncomingHex = parsed.rawHex.replace(/[\s,]/g, '').toUpperCase();
-
-        // Calculate procedural levels from seed using MT19937 PRNG simulation
-        const procedural = calculateProceduralLevels(parsed.seed);
-        applyProceduralPatchLevels(procedural);
 
         // Check if exactly the same seed SysEx already exists in the librarian
         const existing = currentPatches.find(
@@ -764,6 +779,18 @@ class MidiManager {
             p.sysexHex.replace(/[\s,]/g, '').toUpperCase() === cleanIncomingHex ||
             p.seed === parsed.seed
         );
+
+        // Default levels; the RND's real ones follow in this dump (0x28) and the reverb read-out (0x68)
+        const procedural = existing ? patchLevels(existing) : makePatchLevels(parsed.seed);
+        if (!isLoadingSeed) {
+          if (get(masterReverbMultStore) !== DEFAULT_LEVEL) this.rawSend(buildReverbMultSysEx(DEFAULT_LEVEL));
+          // A new patch from the RND's own button resets its master volume too, which no dump reports:
+          // put the volume shown in the editor back
+          const masterVolume = get(masterVolumeStore);
+          if (!isResetSession && masterVolume !== DEFAULT_LEVEL) this.sendControlChange(1, 7, masterVolume);
+        }
+        applyProceduralPatchLevels(procedural);
+        if (!isLoadingSeed) this.scheduleReverbRead();
 
         if (existing) {
           // Exactly the same seed sysex received: select it where it already is, do NOT duplicate it!
@@ -1007,14 +1034,27 @@ class MidiManager {
         break;
       }
 
-      case 'storageCheck': {
-        // 0x24 (JGpatch-019): RND STORAGE CHECK readout
-        storageCheckStore.set(parsed.check);
+      case 'levels': {
+        // 0x28: mixer levels as they really are in the RND. While loading, the saved patch's levels are
+        // being applied instead.
+        const isLoading = get(isPatchLoadingStore) || this.currentLoadingPatchId !== null;
+        if (isLoading || this.isResetSeedPending || Date.now() < this.resetSeedSessionUntil) break;
+        trackVolumesStore.set(parsed.volumes);
+        trackReverbsStore.set(parsed.reverbs);
+        markActivePatchDirty();
+        break;
+      }
+
+      case 'reverb': {
+        // 0x68: the seed's reverb values
+        const active = get(patchesStore).find((p) => p.id === get(selectedPatchId));
+        if (!active || get(activeProceduralLevels)?.seed !== active.seed) break;
+        applyReportedReverb(parsed.values, active.altered);
         break;
       }
 
       case 'rerollSeed': {
-        // 0x23 (JGpatch-014): seed of a reroll the RND just performed (0x12) or replayed (0x1A).
+        // 0x62: seed of a reroll the RND just performed (0x12) or replayed (0x42).
         setTrackRerollSeed(parsed.track, parsed.seed);
         const isLoadingReroll = get(isPatchLoadingStore) || this.currentLoadingPatchId !== null;
         if (!isLoadingReroll) {
@@ -1025,21 +1065,12 @@ class MidiManager {
 
       case 'version': {
         this.stockProbeUntil = 0;
-        const info: ConnectedFirmwareInfo = {
-          detected: true,
-          major: parsed.major,
-          minor: parsed.minor,
-          patch: parsed.patch,
-          versionString: parsed.versionString,
-          isUpToDate: parsed.patch === LATEST_FIRMWARE_PATCH,
-          needsUpdate: parsed.patch !== LATEST_FIRMWARE_PATCH,
-        };
-        connectedFirmware.set(info);
-
-        // Any JGpatch build other than the hosted one (older or newer): open the JG-RND Patcher once to prompt an update
-        if (info.needsUpdate && !this.hasPromptedFirmwareUpdate) {
-          this.hasPromptedFirmwareUpdate = true;
-          isFirmwareModalOpen.set(true);
+        if (get(connectedFirmware)?.patched && !parsed.patched) break;
+        this.setFirmware(parsed);
+        if (parsed.patched) {
+          this.rawSend(buildSessionSysEx(true));
+          this.setTypesToGenerate(get(typesToGenerateMask));
+          this.rawSend(buildReverbMultSysEx(get(masterReverbMultStore)));
         }
         break;
       }
@@ -1058,12 +1089,21 @@ class MidiManager {
    * 3. Sends Trigger / Dump SysEx (0x18: F0 6F 62 78 18 F7) to request the synth to dump the new patch over MIDI.
    */
   public async triggerHardware(): Promise<void> {
-    // Always re-assert TYPES TO GENERATE (CC 14) before triggering seed generation
+    // Always re-assert TYPES TO GENERATE before triggering seed generation
     const mask = get(typesToGenerateMask);
-    await this.setTypesToGenerate(mask);
+    if (this.isPatched()) {
+      await this.setTypesToGenerate(mask);
+    } else {
+      // Official firmware keeps locks, and can only be limited to one type (CC 14; 0 = any)
+      await this.rawSend(buildClearLocksSysEx());
+      await this.sendControlChange(1, 14, { 1: 1, 2: 2, 4: 3 }[mask] ?? 0);
+    }
 
     const genMsg = buildGenerateSeedSysEx();
     await this.rawSend(genMsg);
+    // Generating over SysEx resets the levels; keep the user's master volume
+    const masterVolume = get(masterVolumeStore);
+    if (masterVolume !== DEFAULT_LEVEL) await this.sendControlChange(1, 7, masterVolume);
 
     await new Promise((resolve) => setTimeout(resolve, 30));
 
@@ -1074,9 +1114,8 @@ class MidiManager {
   /**
    * Resets all BLUE / modified controls to their pristine randomized seed state.
    * Restores:
-   *  - Procedural mixer & DSP reverb levels (calculated from seed)
-   *  - Master Volume to 100
-   *  - Master Reverb to 64
+   *  - Mixer levels, master volume and master reverb to 64
+   *  - Reverb controls to the seed's own values
    * Resets active patch controls back to their pristine randomised seed states without saving the patch.
    * This allows the user to audition the randomised seed state, while preserving the saved patch
    * and its altered control settings in the library so that the user can re-click it to restore them.
@@ -1088,11 +1127,12 @@ class MidiManager {
   ): void {
     const targetPatch = patch || get(patchesStore).find((p) => p.id === get(selectedPatchId));
     const targetSeed = seed ?? targetPatch?.seed ?? get(activePatchBaseline)?.seed ?? 0;
-    const procedural = proceduralLevels || calculateProceduralLevels(targetSeed);
+    const procedural =
+      proceduralLevels || (targetPatch?.seed === targetSeed ? patchLevels(targetPatch) : makePatchLevels(targetSeed));
 
-    // 1. Reset procedural levels (CH 1-4 Volumes to 100, CH 1-4 Reverbs to seed values, 6 DSP Reverb knobs to seed values)
+    // 1. Reset procedural levels (volumes and sends to 64, the 6 reverb knobs to the seed's values)
     applyProceduralPatchLevels(procedural);
-    masterVolumeStore.set(100);
+    masterVolumeStore.set(DEFAULT_LEVEL);
     reverbDecayKnobStore.set(procedural.decayCC);
 
     // 2. Clear reroll glows
@@ -1240,7 +1280,7 @@ class MidiManager {
 
   /**
    * Previous Synth Engine (◀ ENGINE button):
-   * Cycles backward through the track's selectable engines using Direct Engine Select (SysEx 0x19).
+   * Cycles backward through the track's selectable engines using Direct Engine Select (SysEx 0x45).
    * Decoupled from procedural re-randomization and unified with dropdown selection.
    */
   public async prevEngineTrack(trackIndex: number): Promise<void> {
@@ -1258,7 +1298,7 @@ class MidiManager {
 
   /**
    * Next Synth Engine (ENGINE ▶ button):
-   * Cycles forward through the track's selectable engines using Direct Engine Select (SysEx 0x19).
+   * Cycles forward through the track's selectable engines using Direct Engine Select (SysEx 0x45).
    * Decoupled from procedural re-randomization and unified with dropdown selection.
    */
   public async nextEngineTrack(trackIndex: number): Promise<void> {
@@ -1276,8 +1316,8 @@ class MidiManager {
 
   /**
    * Track Engine Select from Dropdown:
-   * Sets the track engine directly using SysEx 0x19 (Direct Engine Select).
-   * Fully decoupled from procedural re-randomization in firmware (JGpatch-013),
+   * Sets the track engine directly using SysEx 0x45 (Direct Engine Select).
+   * Fully decoupled from procedural re-randomization in our firmware patch,
    * ensuring voice timbre and sound parameters are NEVER re-rolled, while
    * avoiding intermediate circular stepping and audible audio scrolls.
    */
@@ -1303,8 +1343,7 @@ class MidiManager {
       return copy;
     });
 
-    const msg = buildDirectEngineSysEx(trackIndex, resolvedHwIdx);
-    await this.rawSend(msg);
+    await this.rawSend(this.engineMsg(trackIndex, resolvedName));
 
     markActivePatchDirty();
   }
@@ -1350,14 +1389,6 @@ class MidiManager {
     markActivePatchDirty();
   }
 
-  /**
-   * Transmit stored SysEx hex string from librarian row (e.g. 0x10 patch seed).
-   */
-  public async sendStoredSysEx(hexString: string): Promise<void> {
-    const bytes = hexToBytes(hexString);
-    await this.queue.enqueue(bytes, `Send Stored SysEx (${bytes.length} bytes)`);
-  }
-
   // ================= MIDI CHANNEL 1 GLOBAL CONTROLS =================
 
   /**
@@ -1397,7 +1428,7 @@ class MidiManager {
   }
 
   /**
-   * Sends Scale Selection CC 9 on Channel 1 (corresponds to RND firmware 1.3 chart).
+   * Sends Scale Selection CC 9 on Channel 1 (firmware v1.4: one value per scale).
    */
   public async setMusicalScale(scaleIndex: number): Promise<void> {
     const ccVal = scaleIndexToCC9(scaleIndex);
@@ -1416,19 +1447,18 @@ class MidiManager {
   }
 
   /**
-   * Sets the tempo (BPM) by sending Global Settings SysEx (0x21) to the synthesizer.
-   * Clamps BPM between 20 and 300 and updates activeGlobalSettings.
+   * Sets the tempo (BPM) with SysEx 0x1D.
+   * Clamps BPM to the range firmware v1.4 accepts and updates activeGlobalSettings.
    */
   public async setBpm(bpm: number): Promise<void> {
     const currentGlobals = get(activeGlobalSettings);
-    const clampedBpm = Math.max(20, Math.min(300, Math.round(bpm)));
+    const clampedBpm = Math.max(BPM_MIN, Math.min(BPM_MAX, Math.round(bpm)));
     const updatedGlobals: GlobalSettings = {
       ...currentGlobals,
       bpm: clampedBpm,
     };
     activeGlobalSettings.set(updatedGlobals);
-    const msg = buildGlobalSettingsSysEx(updatedGlobals);
-    await this.rawSend(msg);
+    await this.rawSend(buildBpmSysEx(clampedBpm));
     markActivePatchDirty();
   }
 
@@ -1443,12 +1473,12 @@ class MidiManager {
   }
 
   /**
-   * MASTER REV MULT: CC 91 on Channel 1 (0-127, 64 = unity), scales every track's reverb send.
+   * MASTER REV MULT: SysEx 0x47 (0-127, 64 = x1), scales every track's reverb send.
    */
   public async setMasterReverbMult(value: number): Promise<void> {
     const val = Math.max(0, Math.min(127, Math.round(value)));
     masterReverbMultStore.set(val);
-    await this.sendControlChange(1, 91, val);
+    await this.rawSend(this.masterReverbMsg(val));
     markActivePatchDirty();
   }
 
@@ -1535,14 +1565,13 @@ class MidiManager {
   }
 
   /**
-   * Sends TYPES TO GENERATE to the RND (CC 14 on Channel 1).
+   * Sends TYPES TO GENERATE to the RND (SysEx 0x44; on official firmware triggerHardware() does it).
    * Mask bits: 1 = Looping, 2 = Drone, 4 = Jingle (1 to 7, default 7 = all).
    */
   public async setTypesToGenerate(mask: number): Promise<void> {
     const val = Math.max(1, Math.min(7, Math.round(mask) || 7));
-    await this.sendControlChange(1, 14, val);
+    if (this.isPatched()) await this.rawSend(buildTypeMaskSysEx(val));
   }
-
 }
 
 export const midiManager = new MidiManager();

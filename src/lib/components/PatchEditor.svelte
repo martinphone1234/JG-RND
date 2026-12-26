@@ -18,6 +18,7 @@
     UI_ZOOM_DEFAULT,
   } from "../stores";
   import { midiManager } from "../midi/midiManager";
+  import { DEFAULT_LEVEL } from "../midi/procedural";
   import HardwareButton from "./HardwareButton.svelte";
   import GlobalEditor from "./GlobalEditor.svelte";
   import TrackEditor from "./TrackEditor.svelte";
@@ -321,12 +322,12 @@
               label="VOLUME"
               cc={7}
               value={$masterVolumeStore}
-              defaultValue={100}
+              defaultValue={DEFAULT_LEVEL}
               onchange={handleMasterVolumeChange}
             />
             <Knob
               label="REV MULT"
-              cc={91}
+              tag="SYSEX"
               value={$masterReverbMultStore}
               defaultValue={64}
               formatValue={(val) =>
@@ -380,7 +381,7 @@
                 label="VOLUME"
                 cc={7}
                 value={$trackVolumesStore[idx]}
-                defaultValue={100}
+                defaultValue={DEFAULT_LEVEL}
                 onchange={(v) => handleChannelVolumeChange(idx, v)}
               />
               <Knob

@@ -2,13 +2,8 @@
   import {
     isFirmwareModalOpen,
     connectedFirmware,
-    // storageCheckStore, // RND STORAGE CHECK disabled (no longer needed); uncomment with the panel below
   } from "../stores";
-  // import { midiManager } from "../midi/midiManager"; // RND STORAGE CHECK disabled (no longer needed); uncomment with the panel below
   import {
-    // describeTypeMask, // RND STORAGE CHECK disabled (no longer needed); uncomment with the panel below
-    FIRMWARE_SWITCH,
-    LATEST_FIRMWARE_FILE,
     LATEST_FIRMWARE_STRING,
     STOCK_FIRMWARE_FILE,
     STOCK_FIRMWARE_URL,
@@ -34,7 +29,7 @@
   let isWebUsb = $state(true);
   let showTerminal = $state(false);
 
-  // Patcher mode (FIRMWARE_SWITCH = false): the user's stock file, patched and verified
+  // The user's official file, patched and verified
   let stockFileName = $state("");
   let patchedBuffer: ArrayBuffer | null = $state(null);
   let patchStatus: "none" | "verifying" | "ok" | "error" = $state("none");
@@ -68,10 +63,8 @@
     ),
   );
 
-  // Something flashable is ready: the hosted .bin, a custom file, or a verified patched stock file
-  const canFlash = $derived(
-    FIRMWARE_SWITCH || !!customBuffer || !!patchedBuffer,
-  );
+  // Something flashable is ready: a custom file, or the verified patched official file
+  const canFlash = $derived(!!customBuffer || !!patchedBuffer);
 
   function closeModal() {
     if (isBusy) return;
@@ -92,8 +85,6 @@
         patchedBuffer,
         `patched firmware ${LATEST_FIRMWARE_STRING}`,
       );
-    } else {
-      await flasherService.startFlashProcess();
     }
   }
 
@@ -166,14 +157,14 @@
       <div class="modal-header">
         <div class="header-left">
           <h2 id="patcher-title" class="modal-title">
-            CYMA FORMA RND - AUTOMATIC JG-RND PATCHER
+            CYMA FORMA RND - FIRMWARE v1.4 PATCHER
           </h2>
         </div>
         <button
           type="button"
           class="close-btn"
           onclick={closeModal}
-          title="Close JG-RND Patcher"
+          title="Close the patcher"
           aria-label="Close"
           disabled={isBusy}
         >
@@ -198,12 +189,13 @@
             </div>
             <div class="alert-content">
               {#if $connectedFirmware.needsUpdate}
-                <div class="alert-title">FIRMWARE UPDATE RECOMMENDED</div>
+                <div class="alert-title">EDITOR PATCH NOT INSTALLED</div>
                 <div class="alert-desc">
                   Your RND synthesizer is currently running <strong
                     >{$connectedFirmware.versionString}</strong
-                  >. Update to <strong>{LATEST_FIRMWARE_STRING}</strong> to enable
-                  full function.
+                  >. The editor needs <strong>{LATEST_FIRMWARE_STRING}</strong>; without
+                  it, reverb controls, exact rerolls and some other functions do
+                  not work.
                 </div>
               {:else}
                 <div class="alert-title">FIRMWARE UP TO DATE</div>
@@ -217,126 +209,26 @@
           </div>
         {/if}
 
-        <!-- RND STORAGE CHECK disabled (no longer needed); uncomment this block and its imports / styles to restore it.
-        {#if $connectedFirmware && $connectedFirmware.patch >= 19}
-          <div class="instructions-panel storage-check-panel">
-            <div class="storage-check-header">
-              <div class="instructions-heading">
-                RND STORAGE CHECK (TYPES TO GENERATE)
-              </div>
-              <button
-                type="button"
-                class="storage-check-btn"
-                onclick={() => midiManager.requestStorageCheck()}
-              >
-                READ RND STORAGE
-              </button>
-            </div>
-            {#if $storageCheckStore}
-              {@const d = $storageCheckStore}
-              <table class="storage-check-table">
-                <tbody>
-                  <tr
-                    ><td>Types in use now (RAM)</td><td
-                      >{describeTypeMask(d.ramMask)}</td
-                    ></tr
-                  >
-                  <tr
-                    ><td>Types restored at power-on</td><td
-                      >{describeTypeMask(d.bootRestoredMask)}</td
-                    ></tr
-                  >
-                  <tr
-                    ><td>Types in newest saved record (flash)</td><td
-                      >{describeTypeMask(
-                        d.latestRecordMask,
-                      )}{d.latestRecordValid ? "" : " — record not valid"}</td
-                    ></tr
-                  >
-                  <tr
-                    ><td>Types last saved / restored</td><td
-                      >{describeTypeMask(d.savedMask)}</td
-                    ></tr
-                  >
-                  <tr
-                    ><td>Types used by last generation</td><td
-                      >{describeTypeMask(d.lastGenerationMask)}</td
-                    ></tr
-                  >
-                  <tr
-                    ><td>Saved records in flash</td><td>{d.recordCount}</td></tr
-                  >
-                  <tr
-                    ><td>Type changes since power-on</td><td
-                      >{d.cc14SaveRequests ?? "none"}</td
-                    ></tr
-                  >
-                  <tr
-                    ><td>Flash writes since power-on</td><td
-                      >{d.recordWrites ?? "none"}</td
-                    ></tr
-                  >
-                  <tr
-                    ><td>Save pending</td><td
-                      >{d.saveRequested ? "yes" : "no"}</td
-                    ></tr
-                  >
-                  <tr
-                    ><td>Valid record loaded</td><td
-                      >{d.validRecordLoaded ? "yes" : "no"}</td
-                    ></tr
-                  >
-                  <tr
-                    ><td>Flash saving disabled (error)</td><td
-                      >{d.flashError ? "YES" : "no"}</td
-                    ></tr
-                  >
-                </tbody>
-              </table>
-            {:else}
-              <div class="storage-check-empty">
-                Press READ RND STORAGE to see what the RND has stored.
-              </div>
-            {/if}
-          </div>
-        {/if}
-        -->
-
         <div class="instructions-panel">
-          {#if FIRMWARE_SWITCH}
-            <div class="instructions-heading">
-              THIS CUSTOM FIRMWARE IS BASED ON THE <a
-                href="https://www.cymaforma.com/"
-                target="_blank"
-                rel="noopener">CYMA FORMA RND FIRMWARE</a
-              >
-            </div>
-            <div class="disclaimer">
-              <strong>DISCLAIMER:</strong> The JGpatch firmware and this editor
-              are an unofficial, independent hobby project. They are not made,
-              endorsed or supported by Cyma Forma or Bambounou, and I have no
-              affiliation with them. They are provided "as is", without warranty
-              of any kind, and use is entirely at your own risk. I accept no
-              responsibility for any damage, data loss, malfunction or voided
-              warranty. There is no official support: do not contact Cyma Forma
-              for help with this firmware or editor. You can return to the
-              official firmware at any time on
-              <a
-                href="https://updater.cymaforma.com/"
-                target="_blank"
-                rel="noopener">Cyma Forma's own update page</a
-              >. The firmware is almost entirely Cyma Forma's work, hosted here
-              for flashing your own RND only.
-            </div>
-          {:else}
-            <div class="instructions-heading">
-              THIS PATCHER ADDS THE JG-RND CHANGES TO YOUR OWN COPY OF THE <a
-                href={STOCK_FIRMWARE_URL}
-                target="_blank"
-                rel="noopener">ORIGINAL CYMA FORMA RND FIRMWARE</a
-              >. NO CYMA FORMA FIRMWARE IS HOSTED HERE.
-            </div>
-          {/if}
+          <div class="instructions-heading">
+            THIS PATCHER ADDS THE EDITOR FUNCTIONS TO YOUR OWN COPY OF THE <a
+              href={STOCK_FIRMWARE_URL}
+              target="_blank"
+              rel="noopener">OFFICIAL CYMA FORMA RND FIRMWARE v1.4</a
+            >. NO CYMA FORMA FIRMWARE IS INCLUDED HERE.
+          </div>
+          <div class="disclaimer">
+            <strong>DISCLAIMER:</strong> This editor and firmware patch are an
+            unofficial hobby project, not made, endorsed or supported by Cyma
+            Forma or Bambounou. Use is at your own risk and without any
+            warranty; do not contact Cyma Forma for help with it. You can return
+            to the official firmware at any time on
+            <a
+              href="https://updater.cymaforma.com/"
+              target="_blank"
+              rel="noopener">Cyma Forma's own update page</a
+            >.
+          </div>
           <div class="instructions-heading">Instructions:</div>
           <ol class="instructions-list">
             <li>
@@ -344,7 +236,6 @@
               Google Chrome, Microsoft Edge or Opera on desktop. It will not
               work in Firefox or Safari.
             </li>
-            {#if !FIRMWARE_SWITCH}
               <li>
                 Download the official <strong>{STOCK_FIRMWARE_FILE}</strong>
                 from
@@ -353,7 +244,6 @@
                 >, then choose it below. It is checked and patched to {LATEST_FIRMWARE_STRING}
                 in your browser.
               </li>
-            {/if}
             <li>
               Locate the <strong>BOOT</strong> button of the RND synth. It is on
               the edge of the circuit board, on the opposite side from the connectors.
@@ -374,7 +264,7 @@
               > and connect.
             </li>
             <li>
-              The latest <strong>JG-RND</strong> firmware will be installed.
+              <strong>{LATEST_FIRMWARE_STRING}</strong> will be installed.
             </li>
           </ol>
         </div>
@@ -394,21 +284,9 @@
                   type="button"
                   class="reset-file-btn"
                   onclick={clearCustomFile}
-                  title="Reset to default JG-RND firmware"
+                  title="Go back to the patched official firmware"
                   >Reset to Default</button
                 >
-              {:else if FIRMWARE_SWITCH}
-                <span class="default-tag">LATEST JG-RND FIRMWARE</span>
-                {LATEST_FIRMWARE_FILE}
-                <label class="custom-file-label">
-                  Choose Custom .bin
-                  <input
-                    type="file"
-                    accept=".bin"
-                    onchange={handleCustomFileChange}
-                    class="hidden-file-input"
-                  />
-                </label>
               {:else}
                 {#if patchStatus === "ok"}
                   <span class="default-tag">✓ VERIFIED</span>
@@ -443,7 +321,7 @@
                 </label>
               {/if}
             </div>
-            {#if !FIRMWARE_SWITCH && !customFileName && patchStatus === "error"}
+            {#if !customFileName && patchStatus === "error"}
               <div class="patch-error">
                 &cross; {stockFileName}: {patchError}
               </div>
@@ -511,7 +389,7 @@
             <div class="update-complete-banner">
               <div class="complete-text">UPDATE COMPLETE</div>
               <div class="complete-subtext">
-                The synth has been successfully flashed with the latest JG-RND
+                The synth has been successfully flashed with the new
                 firmware and reset.
               </div>
             </div>
@@ -624,6 +502,10 @@
 {/if}
 
 <style>
+  .instructions-panel a {
+    color: #4fb3ea;
+  }
+
   .modal-backdrop {
     position: fixed;
     inset: 0;

@@ -45,9 +45,8 @@ JG-RND FIRMWARE PATCH/FIRMWARE-PATCHING-RULES.md
 # Agent guidelines and session instructions
 AGENTS.md
 
-# FIRMWARE_SWITCH (src/lib/types.ts) is true: the full patched public/firmware/RNDsynth-v1.3-JGpatch-0NN.bin
-# is hosted. When it is false, add `public/firmware/*.bin` back here so only jgpatch-0NN.json ships.
-JG-RND FIRMWARE PATCH/*.bin
+# Cyma Forma's firmware is not ours to share: keep every image out of git
+*.bin
 
 # Claude Plans
 Plans/

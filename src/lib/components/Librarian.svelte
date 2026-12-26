@@ -18,7 +18,7 @@
     rerollSeedsStore,
     seedEditorOpenStore,
   } from "../stores";
-  import { calculateProceduralLevels } from "../midi/procedural";
+  import { patchLevels } from "../midi/procedural";
   import {
     getAllStoredPatches,
     savePatchToDb,
@@ -203,8 +203,7 @@
         selectPatch(targetPatch);
       }
 
-      // Transmit the new full phrase to the RND synth
-      await midiManager.sendStoredSysEx(fullHex);
+      await midiManager.loadPatchWithOverrides(targetPatch);
     } catch (err) {
       console.error("Error committing manual seed change:", err);
     } finally {
@@ -334,9 +333,7 @@
     selectedPatchId.set(patch.id);
     setPatchBaseline(patch);
 
-    // Calculate procedural levels from seed using MT19937 PRNG simulation
-    const procedural = calculateProceduralLevels(patch.seed);
-    applyProceduralPatchLevels(procedural);
+    applyProceduralPatchLevels(patchLevels(patch));
 
     // Populate Right Panel editor controls with this patch's stored parameters or fallback defaults
     const g = patch.globalSettings || {

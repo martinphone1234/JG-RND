@@ -1,98 +1,86 @@
-# JG-RND - Unofficial Librarian and Patch Editor For Cyma Forma RND With Custom Firmware Patch
+# RND Editor (firmware v1.4)
 
-**[YOUTUBE TUTORIAL AND OVERVIEW](https://youtu.be/XlZPPMOjZqM)**
+An unofficial patch librarian, editor and firmware patcher for the Cyma Forma & Bambounou RND synth. It is a fork of
+[JG-RND](https://github.com/jgharding/JG-RND) by jgharding, moved from firmware v1.3 to the official **v1.4**.
 
-[![Patch editor walkthrough - click to watch the YouTube tutorial](readme_resources/patch-editor-tutorial.webp)](https://youtu.be/XlZPPMOjZqM)
+It needs Chrome, Edge or Opera on a computer (Web MIDI and WebUSB). Safari and Firefox do not work.
 
-A single-page web-MIDI editor for Cyma Forma & Bambounou RND with custom firmware, it builds in a layer of conversation with the RND allowing you to tweak, store and reload randomised patches.
+**Status:** editor patch 1 has been flashed to and checked on one physical RND, and passes the emulator tests. See
+[What has been tested](#what-has-been-tested).
 
-Plug in the RND and the web interface should detect and select it, once you give it permissions. 
+## Start the editor
 
-Future versions are planned to include an entirely separate mode of my own, and other features.
+On a Mac, double-click `Open RND Editor.command`. Anywhere else: `npm ci`, `npm run build`, then serve `dist` on
+localhost. Plug in the RND and allow MIDI access when the browser asks.
 
-Firmware flashing on the RND is very safe. Its particular hardware setup means the bootloader is built into the chip ROM. As a result even a failed flash can be recovered. This editor's interface does not allow you to overwrite any bytes that would brick the device. The flashing tool is based on the same WebDFU tool used on the official Cyma Forma site.
+## Install the firmware
 
-## DISCLAIMER
+The editor needs a small patch on top of the official firmware. No Cyma Forma firmware is included: you supply the
+official file, and the editor checks it, patches it and checks the result before anything is written.
 
-**Use at your own risk.** This editor and the JGpatch firmware are an unofficial, independent hobbyist project. They are not made, endorsed, or supported by Cyma Forma or Bambounou, and I have no affiliation with them.
+1. Export your library first if you already use JG-RND (EXPORT PATCHES).
+2. Download [RNDsynth-v1.4.bin](https://updater.cymaforma.com/data/rnd-synth/RNDsynth-v1.4.bin) from Cyma Forma.
+3. In the editor, click the EDITOR badge, then UPDATE FIRMWARE, and choose that file. It should say VERIFIED.
+4. Hold the RND's BOOT button (on the edge of the board, opposite the connectors) while plugging it in. The power LED
+   stays on and the tempo LED stays off.
+5. Click CONNECT, choose "DFU in FS Mode", and leave it plugged in until it finishes.
+6. The status bar should then show `FIRMWARE: v1.4 + editor patch 1 (LATEST)`.
 
-* The editor software is provided "as is", without warranty of any kind, under the [LICENSE](LICENSE). The firmware is also provided "as is", but it is not covered by that license.
-* The firmware is based on Cyma Forma's RND firmware. It is their work, not mine, and it is hosted here for flashing your own RND only. I cannot give anyone permission to copy or redistribute it. Please do not redistribute it.
-* Flashing modified firmware is done entirely at your own choice and risk. I accept no responsibility or liability for any damage, data loss, malfunction, voided warranty, or other consequences arising from using this software or firmware on your device.
-* There is no official support for this project, from me or from Cyma Forma. Please do not contact Cyma Forma for help with the editor or the patched firmware. I'm happy to hear bug reports, but I can't promise fixes or help.
-* You can return to official firmware at any time using Cyma Forma's own update page.
+Keep the volume low the first time. **To go back**, repeat step 4 and use
+[Cyma Forma's updater](https://updater.cymaforma.com/). The bootloader is in the chip's ROM, so an interrupted or bad
+flash can be redone the same way.
 
-## FIRMWARE PATCH AND EDITOR FEATURES:
+## What the patch adds to v1.4
 
-* 6 - Channel audio (Stereo mix on 1 and 2, raw instruments on 3-6)
-* Limit type of patch that is generated- select any combination of Loop, Drone or Jingle (one shot), this will persist when the device is unplugged. Useful for disabling the one-shot generations.
-* Reverb controls including momentary and latched infinite feedback and more.
-* Master reverb multiplier control .
-* Master-bus audio limiter in firmware to prevent reverb freeze hard clipping.
-* Trigger patch generation from the interface.
-* Manually enter seed hex in the interface.
-* Store edited parameters to the library and recall them.
-* Grab the current seed from the device, or reset changes made in the interface.
-* Export and Import patch libraries as CSV, which can be manually edited easily.
-* Reorder library patches with drag and drop.
-* Add patch tags that are searchable.
-* Edit store and recall BPM.
-* Edit store and recall Key Root and Scale.
-* Edit store and recall exact randomised re-rolls of Synth Engine sound.
-* Edit store and recall altered synth engines (within the limits chosen by Cyma Forma).
+With nothing changed in the editor, the patched firmware produces exactly the same sound as the official one. It adds:
 
-## ROADMAP
-* Compatibility with iOS and iPadOS.
-* Feature parity with future official firmware updates.
-* My own different mode of use which is part designed and will be very different but also generative and enjoyable.
-* Tell me what you want.
+- Any combination of loop, drone and jingle for new patches, remembered when unplugged (v1.4 alone: one type or all)
+- The six reverb controls on MIDI channel 1, CC 85-90, plus a read-out of each patch's own values
+- A true master reverb multiplier
+- Exact rerolls: the synth reports the seed of every reroll and can replay it
+- Engine changes that leave the rest of the track's sound alone
+- Silent loading, so a saved patch starts with all its edits in place
+- Limiters on the jack output and on the USB master (channels 1-2; channels 3-6 stay untouched)
 
-## BUGS
-* Please report them to me so I can fix them!
+## Differences from JG-RND on v1.3
 
----
+- Level knobs rest at 64 (x1) instead of 100, matching v1.4.
+- Tempo goes from 50 to 190 BPM, the range v1.4 accepts.
+- While the editor is connected, each new patch starts without locks. Close the editor to get v1.4's own behaviour.
+- Libraries exported from JG-RND import, but expect them to sound different: v1.4 may generate different patches from
+  the same seed, and saved volumes use another scale.
+- Some patches start slightly differently each time, because their oscillators run freely. Official v1.4 does this too.
+- On the unpatched official v1.4 firmware the editor works with fewer functions.
 
-# USING THE EDITOR
+## What has been tested
 
-## PATCHING THE FIRMWARE
+`firmware/test/test_patch.py` runs official and patched firmware code side by side in a CPU emulator and compares the
+audio sample by sample. The editor was tested in a browser connected to that emulated synth (`firmware/test/fake_rnd.py`).
 
-To use all the features of the editor you must swap the firmware. I've made this really easy. If you plug in the RND without the patched firmware, a notice will pop up.
+On one physical RND (December 2026, editor patch 1, flashed from Chrome on a Mac):
 
-If it doesn't open automatically, click the Orange JG-RND logo to find the updater.
+- Flashing with the editor, and the version and state the synth reports over MIDI afterwards
+- By hand and by ear: random patches, the main editor controls, saving and recalling an edited patch, and the type
+  filter surviving a power cycle
 
-The patcher uses the same webdfu interface as the official Cyma Forma firmware update page. Follow the instructions and the latest JGpatch will be applied.
+Not tested: other RND units, Windows and Linux, and long sessions. The patch's processor load has not been measured;
+listening turned up no crackles or dropouts.
 
-The patched firmware leaves RND acting like normal 1.3 firmware when it's not plugged into the editor and you're just hitting a button.
+## Development
 
-When the RND is plugged into the editor, the patched firmware allows access to far more controls than standard 1.3 and addresses a few issues with using it in this way.
+    npm ci
+    npm run check && npm run build
+    python3 firmware/build.py RNDsynth-v1.4.bin              # rebuild the patch after editing firmware/src/patch.c
+    pip install unicorn
+    python3 firmware/test/test_patch.py RNDsynth-v1.4.bin    # firmware tests
+    python3 firmware/test/fake_rnd.py RNDsynth-v1.4.bin      # editor with an emulated RND
 
-None of the firmware patches removed "bugs" per say, because the RND was not intended to be used in this way as of 1.3.
+When the patch changes, raise `VER_PATCH` in `firmware/src/patch.c` and `LATEST_FIRMWARE_PATCH` in `src/lib/types.ts`
+together. The SysEx commands are listed at the top of `patch.c`. Never commit or share a patched `.bin`: it contains
+Cyma Forma's firmware.
 
-They are more like extensions to normal function to allow the editor greater access to playing the RND as a conversation, rather than a one-way street.
+## Disclaimer and licence
 
-Once you're on a JG firmware, if you load the editor and your JG firmware is out of date, it should prompt you to install the latest one. If not, just click the orange RND surround to open the patcher.
-
-You can easily flash back to the official firmare at any time on the Cymaa Forma site.
-
-## IF YOU DO NOT PATCH THE FIRMWARE, AND USE VANILLA 1.3:
-
-* The Reverb Controls will not work.
-* Changing any volume or reverb control will lock the rest of the session to using these levels for new or reloaded patches, until you cycle the power on the RND. 
-* Changing the key root or scale, or sending any note or cc9 over MIDI channel 1, will lock all new patches and loaded patches to these keys for the rest of session until power is cycled. 
-	* Additionally, a flag will be set that means any reloaded patch will sound different to it's original generation.
-* BPM cannot be controlled or stored.
-* Engine selection controls will not work as they rely on custom SysEx, not the standard SysEx.
-* Possibly other quirks and strangeness which you may actually enjoy, who knows...
-
-## PATCH LIBRARIAN
-The left panel is a librarian. You can save, rename, export and import patches here. Export and Import uses an extremely lightweight CSV file, which can be manually edited in Excel or similar programmes if you like. You can reorder patches with drag and drop.
-
-If you hit the button on the real RND or the interface RND, the new patch is dumped into the library. If you like it you can name it and save it. If not you can delete it. If you change any controls and save them, they will be reloaded when you reload the patch too. This way you can generate random ideas and tweak them a little, then bring them back later.
-
-You can press Get + Reset Seed to return the patch to its generates state, as long as its loaded into the RND.
-
-The big orange numbers are the part of the SysEx string that generates the random seed, so you can type random pairs of figures in here (1-9 and A-F, hexidecmial) to make patches in a different fun way.
-
-## PATCH EDITOR
-I've yet to write up these instructions in text form and don't want to use AI for it, but there's a video tutorial here: [YOUTUBE TUTORIAL AND OVERVIEW](https://youtu.be/XlZPPMOjZqM)
-
+Use at your own risk, with no warranty. This project is not made, endorsed or supported by Cyma Forma or Bambounou;
+please do not ask them for help with it. The editor and patch code are under the MIT [LICENSE](LICENSE), which does not
+cover the RND firmware itself.

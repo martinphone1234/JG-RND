@@ -12,7 +12,6 @@
   } from "../stores";
   import { midiManager } from "../midi/midiManager";
   import Icon from "./Icon.svelte";
-  import { APP_VERSION, appUpdate, checkForAppUpdate } from "../appUpdate";
 
   onMount(() => {
     midiManager.initMidi();
@@ -32,7 +31,7 @@
     midiManager.rescanPorts();
   }
 
-  // Main options menu, opened from the JG-RND badge
+  // Main options menu, opened from the badge
   let optionsOpen = $state(false);
   let brandEl: HTMLDivElement;
   // OS display scaling x browser zoom, read when the menu opens
@@ -43,11 +42,6 @@
     optionsOpen = !optionsOpen;
     if (optionsOpen) detectedScale = Math.round((window.devicePixelRatio || 1) * 100);
   }
-
-  // Web version (GitHub Pages) and desktop apps (GitHub Releases) link to each other
-  const isDesktopApp = navigator.userAgent.includes("Electron");
-  const RELEASES_URL = "https://github.com/jgharding/JG-RND/releases/latest";
-  const WEB_APP_URL = "https://jgharding.github.io/JG-RND/";
 
   // App zoom slider (percent). Snaps to common values when within ZOOM_SNAP_RANGE of them,
   // any whole percent in between is allowed. Double-click resets, the readout can be typed in.
@@ -137,7 +131,7 @@
       aria-expanded={optionsOpen}
       onclick={toggleOptions}
     >
-      JG-RND
+      EDITOR
     </button>
     {#if optionsOpen}
       <div class="options-menu" role="menu">
@@ -197,38 +191,6 @@
               )}%.
             </span>
           </div>
-        </div>
-        <div class="options-section">
-          <div class="options-section-title">APP</div>
-          {#if isDesktopApp}
-            <button
-              type="button"
-              class="option-link option-link-btn"
-              disabled={$appUpdate.status === "checking"}
-              onclick={() => checkForAppUpdate(true)}
-            >
-              {$appUpdate.status === "checking" ? "Checking…" : "Check for a new version"}
-            </button>
-            {#if $appUpdate.status === "available"}
-              <a class="option-link" href={$appUpdate.url} target="_blank" rel="noopener">
-                Download {$appUpdate.latest}
-              </a>
-            {:else if $appUpdate.status === "current"}
-              <span class="option-hint">You're up to date (v{APP_VERSION}).</span>
-            {:else if $appUpdate.status === "error"}
-              <span class="option-hint">Couldn't check. Are you online?</span>
-            {:else}
-              <span class="option-hint">This is v{APP_VERSION}.</span>
-            {/if}
-            <a class="option-link" href={WEB_APP_URL} target="_blank" rel="noopener">
-              Open the web version
-            </a>
-          {:else}
-            <a class="option-link" href={RELEASES_URL} target="_blank" rel="noopener">
-              Download the desktop app
-            </a>
-            <span class="option-hint">Windows, macOS and Linux.</span>
-          {/if}
         </div>
         <button type="button" class="firmware-btn" onclick={openFirmwareUpdate}>
           UPDATE FIRMWARE
@@ -481,31 +443,6 @@
   .firmware-btn:hover {
     background: #ffffff;
     color: #000000;
-  }
-
-  .option-link {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--color-orange-text);
-    text-decoration: none;
-  }
-
-  .option-link:hover {
-    text-decoration: underline;
-  }
-
-  .option-link-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .option-link-btn:disabled {
-    opacity: 0.6;
-    cursor: default;
   }
 
   .option-hint {

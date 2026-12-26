@@ -1,6 +1,6 @@
 export interface GlobalSettings {
   type: number; // 0 = Looping Sequence, 1 = Drone, 2 = Jingle
-  bpm: number;  // 50 - 200
+  bpm: number;  // 50 - 190
   root: number; // 0 - 11 (C to B)
   scale: number; // 0 - 19
   octave?: number; // 0 - 8 (default 4)
@@ -31,7 +31,7 @@ export interface AlteredControls {
   solos?: boolean[];                          // indices 0..3
   engines?: { [track: number]: number | string }; // track: 0..3 -> engine index (0..7) or name
   rerolls?: (number | boolean)[];                 // indices 0..3: reroll count / PRNG state (or boolean)
-  rerollSeeds?: (number | null)[];                // indices 0..3: 32-bit TRNG seed of the last reroll (JGpatch-014 SysEx 0x23)
+  rerollSeeds?: (number | null)[];                // indices 0..3: 32-bit TRNG seed of the last reroll (SysEx 0x62)
 }
 
 export function getRerollCount(val: any): number {
@@ -46,7 +46,7 @@ export function getRerollSeed(val: any): number | undefined {
   return val;
 }
 
-/** CSV REROLL cell: "<count>" or "<count>:<8-digit hex seed>" (seed enables exact replay on JGpatch-014+). */
+/** CSV REROLL cell: "<count>" or "<count>:<8-digit hex seed>" (seed enables exact replay). */
 export function formatRerollCell(count: number, seed?: number): string {
   if (count <= 0) return '';
   const s = getRerollSeed(seed);
@@ -693,95 +693,18 @@ export function getSelectableEngines(role: number, mode: number, originalEngine?
 export const SYSEX_HEADER = [0xf0, 0x6f, 0x62, 0x78]; // F0 6F 62 78
 export const SYSEX_TERMINATOR = 0xf7;
 
-// MIDI CC 9 range midpoints for scale selection (Firmware 1.3 chart)
-const SCALE_CC_MIDPOINTS: number[] = [
-  3,   // 0: Major (0–6)
-  9,   // 1: Minor (7–12)
-  16,  // 2: Harmonic Minor (13–19)
-  22,  // 3: Blues (20–25)
-  28,  // 4: Major Pentatonic (26–31)
-  35,  // 5: Minor Pentatonic (32–38)
-  41,  // 6: Dorian (39–44)
-  48,  // 7: Phrygian (45–51)
-  54,  // 8: Lydian (52–57)
-  60,  // 9: Mixolydian (58–63)
-  67,  // 10: Locrian (64–70)
-  73,  // 11: Whole Tone (71–76)
-  80,  // 12: Double Harmonic (77–83)
-  86,  // 13: Hungarian Minor (84–89)
-  92,  // 14: Phrygian Dominant (90–95)
-  99,  // 15: Hirajoshi (96–102)
-  105, // 16: In Sen (103–108)
-  112, // 17: Prometheus (109–115)
-  118, // 18: Octatonic (116–121)
-  124, // 19: Persian (122–127)
-];
-
-/**
- * Maps scale index (0..19) to the mid-range value of MIDI CC 9.
- */
+/** Scale index (0..19) to MIDI CC 9 on firmware v1.4: one value per scale, 1 = Major ... 20 = Persian (0 = random). */
 export function scaleIndexToCC9(scaleIndex: number): number {
-  const safeIdx = Math.max(0, Math.min(19, scaleIndex));
-  return SCALE_CC_MIDPOINTS[safeIdx];
+  return Math.max(0, Math.min(SCALES.length - 1, scaleIndex)) + 1;
 }
 
-/**
- * Maps incoming MIDI CC 9 value (0..127) back to the corresponding scale index (0..19).
- */
-export function cc9ToScaleIndex(ccVal: number): number {
-  if (ccVal <= 6) return 0;
-  if (ccVal <= 12) return 1;
-  if (ccVal <= 19) return 2;
-  if (ccVal <= 25) return 3;
-  if (ccVal <= 31) return 4;
-  if (ccVal <= 38) return 5;
-  if (ccVal <= 44) return 6;
-  if (ccVal <= 51) return 7;
-  if (ccVal <= 57) return 8;
-  if (ccVal <= 63) return 9;
-  if (ccVal <= 70) return 10;
-  if (ccVal <= 76) return 11;
-  if (ccVal <= 83) return 12;
-  if (ccVal <= 89) return 13;
-  if (ccVal <= 95) return 14;
-  if (ccVal <= 102) return 15;
-  if (ccVal <= 108) return 16;
-  if (ccVal <= 115) return 17;
-  if (ccVal <= 121) return 18;
-  return 19;
-}
-
-/**
- * RND STORAGE CHECK readout (JGpatch-019, SysEx 0x1C -> 0x24) for TYPES TO GENERATE.
- * Mask values are the CC 14 bits (1 = Looping, 2 = Drone, 4 = Jingle); null = unknown / not set.
- */
-export interface StorageCheck {
-  ramMask: number;
-  savedMask: number;
-  recordCount: number;
-  validRecordLoaded: boolean;
-  flashError: boolean;
-  latestRecordMask: number | null;
-  latestRecordValid: boolean;
-  saveRequested: boolean;
-  cc14SaveRequests: number | null;
-  recordWrites: number | null;
-  bootRestoredMask: number | null;
-  lastGenerationMask: number | null;
-  receivedAt: number;
-}
-
-/** TYPES TO GENERATE mask as text, using the same type names as the type badge. */
-export function describeTypeMask(mask: number | null): string {
-  if (mask === null) return 'not set';
-  const m = mask & 7;
-  if (m === 0) return 'all types (0)';
-  const names = [m & 1 ? 'Looping' : '', m & 2 ? 'Drone' : '', m & 4 ? 'Jingle' : ''].filter(Boolean);
-  return `${names.join(' + ')} (${m})`;
-}
+// Tempo range firmware v1.4 accepts
+export const BPM_MIN = 50;
+export const BPM_MAX = 190;
 
 export interface ConnectedFirmwareInfo {
   detected: boolean;
+  patched: boolean; // runs our v1.4 patch, so all editor features work
   major: number;
   minor: number;
   patch: number;
@@ -790,22 +713,16 @@ export interface ConnectedFirmwareInfo {
   needsUpdate: boolean;
 }
 
-// Bundled firmware (public/firmware). Bump the first two together when shipping a new JGpatch build;
-// the file names follow from them.
-export const LATEST_FIRMWARE_PATCH = 23;
-export const LATEST_FIRMWARE_STRING = 'v1.3-JGpatch-023';
-export const LATEST_FIRMWARE_FILE = `RNDsynth-${LATEST_FIRMWARE_STRING}.bin`;
-export const LATEST_FIRMWARE_PATCH_FILE = `jgpatch-${String(LATEST_FIRMWARE_PATCH).padStart(3, '0')}.json`;
-
-// Firmware Switch
-// true  = host the full patched .bin (simple one-click mode; needs Cyma Forma's permission).
-//         Also copy LATEST_FIRMWARE_FILE into public/firmware/ and remove its line from .gitignore.
-// false = host only LATEST_FIRMWARE_PATCH_FILE; the user supplies the official stock
-//         RNDsynth-v1.3.bin and it is patched in the browser.
-export const FIRMWARE_SWITCH = true;
-export const STOCK_FIRMWARE_FILE = 'RNDsynth-v1.3.bin';
+// The firmware patch hosted in public/firmware, built by firmware/build.py. It holds only this project's
+// own code: the user supplies the official stock file and it is patched in the browser.
+// LATEST_FIRMWARE_PATCH must match VER_PATCH in firmware/src/patch.c.
+export const LATEST_FIRMWARE_PATCH = 1;
+export const firmwareName = (patch: number) => `v1.4 + editor patch ${patch}`;
+export const LATEST_FIRMWARE_STRING = firmwareName(LATEST_FIRMWARE_PATCH);
+export const FIRMWARE_PATCH_FILE = 'rnd-v1.4-patch.json';
+export const STOCK_FIRMWARE_FILE = 'RNDsynth-v1.4.bin';
 // Direct file from Cyma Forma's updater (listed in updater.cymaforma.com/data/rnd-synth/sources.json)
-export const STOCK_FIRMWARE_URL = 'https://updater.cymaforma.com/data/rnd-synth/RNDsynth-v1.3.bin';
+export const STOCK_FIRMWARE_URL = 'https://updater.cymaforma.com/data/rnd-synth/RNDsynth-v1.4.bin';
 
 /**
  * Splits user or CSV text into clean tags: comma or semicolon separated, trimmed, de-duplicated

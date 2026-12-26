@@ -1,10 +1,8 @@
 {
-  "name": "jg-rnd",
+  "name": "rnd-editor",
   "private": true,
-  "version": "1.1.0",
-  "description": "Patch librarian, editor and firmware patcher for the Cyma Forma RND synth",
-  "author": "jgharding <jgharding@users.noreply.github.com>",
-  "homepage": "https://jgharding.github.io/JG-RND/",
+  "version": "0.1.0",
+  "description": "Unofficial patch librarian, editor and firmware v1.4 patcher for the Cyma Forma RND synth, based on JG-RND",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -33,9 +31,9 @@
     "electron-winstaller": false
   },
   "build": {
-    "appId": "com.jgharding.jgrnd",
-    "productName": "JG-RND",
-    "artifactName": "JG-RND-${version}-${os}-${arch}.${ext}",
+    "appId": "local.rnd-editor",
+    "productName": "RND Editor",
+    "artifactName": "RND-Editor-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "release"
     },
@@ -45,14 +43,6 @@
       "package.json"
     ],
     "icon": "electron/icon.png",
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "jgharding",
-        "repo": "JG-RND",
-        "releaseType": "release"
-      }
-    ],
     "win": {
       "target": [
         {
@@ -95,12 +85,12 @@
           ]
         }
       ],
-      "category": "Audio",
-      "maintainer": "jgharding <jgharding@users.noreply.github.com>"
+      "category": "Audio"
     },
     "deb": {
       "afterInstall": "electron/linux-after-install.sh",
       "afterRemove": "electron/linux-after-remove.sh"
     }
-  }
+  },
+  "license": "MIT"
 }

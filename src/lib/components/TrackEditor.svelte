@@ -179,7 +179,7 @@
       disabled={!track.active}
       onclick={handlePrevEngine}
       title={track.active
-        ? "Previous Synth Engine (Direct SysEx 0x19) - Sent immediately"
+        ? "Previous Synth Engine (Direct SysEx 0x45) - Sent immediately"
         : "Track inactive in current patch"}
     >
       <span>◀ ENGINE</span>
@@ -191,7 +191,7 @@
       disabled={!track.active}
       onclick={handleNextEngine}
       title={track.active
-        ? "Next Synth Engine (Direct SysEx 0x19) - Sent immediately"
+        ? "Next Synth Engine (Direct SysEx 0x45) - Sent immediately"
         : "Track inactive in current patch"}
     >
       <span>ENGINE ▶</span>

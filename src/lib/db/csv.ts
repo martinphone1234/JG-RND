@@ -13,7 +13,7 @@ import {
   parseTags,
 } from '../types';
 import { hexToBytes, parseSysExMessage } from '../midi/sysex';
-import { calculateProceduralLevels } from '../midi/procedural';
+import { makePatchLevels } from '../midi/procedural';
 import { saveMultiplePatchesToDb, replaceAllPatchesInDb } from './database';
 import {
   patchesStore,
@@ -226,8 +226,7 @@ export async function importPatchesFromCsv(
         seed = parsedSysEx.seed;
       }
 
-      // Procedural levels from seed
-      const procedural = calculateProceduralLevels(seed);
+      const procedural = makePatchLevels(seed);
 
       // Parse additional columns if present
       const parseNum = (str: string | undefined): number | undefined => {
@@ -255,7 +254,7 @@ export async function importPatchesFromCsv(
         return idx >= 0 ? idx : undefined;
       };
 
-      // "<count>:<hex seed>" (JGpatch-014 exact reroll) -> seed part
+      // "<count>:<hex seed>" (exact reroll) -> seed part
       const parseRerollSeed = (str: string | undefined): number | undefined => {
         const m = str?.trim().match(/^\d+\s*:\s*(?:0x)?([0-9a-f]{1,8})$/i);
         return m ? parseInt(m[1], 16) >>> 0 : undefined;
