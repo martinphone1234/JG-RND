@@ -1,17 +1,12 @@
 -- "Uninstall RND Editor": moves the app, and only if asked the library and presets, to the Trash.
--- For tests: osascript uninstall.applescript keep|delete <app> <data folder>
 use framework "Foundation"
 use scripting additions
 
 property bundleId : "local.rnd-editor"
 
-on run arguments
+on run
 	set appPath to "/Applications/RND Editor.app"
 	set dataPath to (POSIX path of (path to home folder)) & "Library/Application Support/RND Editor"
-	if class of arguments is list and (count of arguments) is 3 then
-		return uninstall(item 2 of arguments, item 3 of arguments, item 1 of arguments is "delete", false)
-	end if
-
 	set hasApp to exists_(appPath)
 	set hasData to exists_(dataPath)
 	if not hasApp and not hasData then
@@ -29,7 +24,9 @@ on run arguments
 	end try
 	set problem to uninstall(appPath, dataPath, answer is "Also Remove Library", true)
 	if problem is "" then
-		display dialog "RND Editor has been moved to the Trash." with title "Uninstall RND Editor" buttons {"OK"} default button 1 with icon note
+		set outcome to "RND Editor has been moved to the Trash."
+		if exists_(dataPath) then set outcome to outcome & return & return & "Your patch library and presets are still on this Mac."
+		display dialog outcome with title "Uninstall RND Editor" buttons {"OK"} default button 1 with icon note
 	else
 		display dialog problem with title "Uninstall RND Editor" buttons {"OK"} default button 1 with icon stop
 	end if

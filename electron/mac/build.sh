@@ -50,6 +50,11 @@ productbuild --distribution "$PARTS/distribution.xml" --resources "$PARTS/resour
 ditto "$UNINSTALLER" "$PARTS/dmg/Uninstall RND Editor.app"
 DMG="release/RND-Editor-$VERSION-mac-arm64.dmg"
 rm -f "$DMG"
-hdiutil create -quiet -volname "RND Editor $VERSION" -srcfolder "$PARTS/dmg" -format UDZO "$DMG"
+# macOS sometimes reports the new image as busy for a moment
+for try in 1 2 3; do
+  if hdiutil create -ov -volname "RND Editor $VERSION" -srcfolder "$PARTS/dmg" -format UDZO "$DMG"; then break; fi
+  if [ $try = 3 ]; then echo "The disk image could not be made." >&2; exit 1; fi
+  sleep 3
+done
 rm -rf "$PARTS"
 echo "Made $DMG"
