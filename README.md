@@ -32,7 +32,7 @@ patches and a choice of which pattern types to generate. All of that is still he
 | **Original means original** | A patch plays exactly as it was generated unless you saved changes to it. Forgotten tweaks no longer creep in. |
 | **More reliable recall** | A synth you changed on a track is always restored, with its own settings. A solo left on can no longer silence the next patch. |
 | **You choose how the button works** | One tick box turns hold-to-save off, and the button behaves as on the official firmware again. The RND remembers it. |
-| **Return to factory settings** | One button undoes the editor's changes to the RND's settings, without touching your library. |
+| **Return to factory settings** | One button undoes the editor's changes to the RND and erases any patterns still saved on it. Your library in the editor stays. |
 | **You supply the official firmware** | The editor patches your own copy and checks it before and after, so no Cyma Forma firmware is passed on. |
 
 With nothing changed in the editor, the patched RND sounds the same as with official v1.4.
