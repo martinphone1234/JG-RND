@@ -14,10 +14,37 @@ It needs Chrome, Edge or Opera on a computer (Web MIDI and WebUSB). Safari and F
 **Status:** editor patch 2 has been flashed to and checked on one physical RND, and passes the emulator tests. See
 [What has been tested](#what-has-been-tested).
 
+## What this version adds
+
+JG-RND already gave the RND a patch library with tags and CSV export, reverb controls, exact rerolls, recall of edited
+patches and a choice of which pattern types to generate. All of that is still here. New in this version:
+
+| New | What you get |
+| --- | --- |
+| **Works with firmware v1.4** | The editor's extra controls on top of Cyma Forma's official v1.4, instead of v1.3. |
+| **Save a pattern away from the computer** | Hold the RND's button for 5 seconds until it beeps. The pattern plays on and is stored on the RND, up to 99 of them. No computer needed. |
+| **Your saved patterns come to you** | Connect the RND and they appear in their own FROM RND section, with the levels, key, tempo and other changes they had. The RND is then emptied, ready for more. |
+| **Synth player** | Stop the pattern and play the RND's eight synths yourself, with the mouse, computer keys or a MIDI keyboard. |
+| **Edit the synths** | Change the oscillators, filters, envelopes and LFOs of every synth, not only the ones the RND picked for you. |
+| **Stay in key** | Play chromatically, or lock the keys to any root note and one of 20 scales. |
+| **Presets** | Save your own synth sounds, and put them on a track of the playing pattern. |
+| **Original means original** | A patch plays exactly as it was generated unless you saved changes to it. Forgotten tweaks no longer creep in. |
+| **More reliable recall** | A synth you changed on a track is always restored, with its own settings. A solo left on can no longer silence the next patch. |
+| **You choose how the button works** | One tick box turns hold-to-save off, and the button behaves as on the official firmware again. The RND remembers it. |
+| **Return to factory settings** | One button undoes the editor's changes to the RND's settings, without touching your library. |
+| **You supply the official firmware** | The editor patches your own copy and checks it before and after, so no Cyma Forma firmware is passed on. |
+
+With nothing changed in the editor, the patched RND sounds the same as with official v1.4.
+
 ## Start the editor
 
-On a Mac, double-click `Open RND Editor.command`. Anywhere else: `npm ci`, `npm run build`, then serve `dist` on
-localhost. Plug in the RND and allow MIDI access when the browser asks.
+The first time, install [Node.js](https://nodejs.org/) 24 or newer, then run this in the downloaded folder:
+
+    npm ci
+    npm run build
+
+After that, on a Mac, double-click `Open RND Editor.command`. On Windows or Linux, run `npm run preview` and open the
+address it shows. Always use the same address: the browser keeps your library per address. Plug in the RND and allow MIDI access when the browser asks.
 
 ## Install the firmware
 
