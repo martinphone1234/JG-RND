@@ -65,8 +65,7 @@ for the uninstaller in the download; the one in the app's menu is not affected.
 
 The app has its own library: move patches over with EXPORT PATCHES in the browser and IMPORT PATCHES in the app, and synth
 player presets with EXPORT PRESETS and IMPORT PRESETS in the EDITOR menu. Do not use the app and the browser version at the
-same time, as both would answer the RND. Updating the RND's firmware from the app has not been tested on a real RND yet; it
-has in Chrome.
+same time, as both would answer the RND.
 
 To build the app yourself, run `npm ci` and then `npm run desktop:mac`. It needs Apple's command line tools
 (`xcode-select --install`) and downloads Electron (115 MB). The result is in the `release` folder.
