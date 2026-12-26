@@ -65,7 +65,7 @@
       </li>
       <li>
         <strong>Your data.</strong> The editor changes settings on your RND and can delete patterns saved on
-        it. Your library and presets are kept in this browser and can be lost: export your library regularly.
+        it. Your library and presets are kept only in this browser or app and can be lost: export your library regularly.
       </li>
       <li>
         <strong>Loud sound.</strong> The sound can become loud suddenly. Turn the volume down first, above all

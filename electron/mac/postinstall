@@ -1,0 +1,5 @@
+#!/bin/sh
+# The app belongs to the person who installed it, so that they can remove it without a password
+USER_NAME=$(stat -f %Su /dev/console)
+[ "$USER_NAME" = root ] || chown -R "$USER_NAME" "$2/RND Editor.app"
+exit 0

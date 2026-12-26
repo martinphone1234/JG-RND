@@ -139,6 +139,9 @@
     customBuffer = null;
     customFileName = "";
   }
+
+  // The Mac app finds the RND in boot mode by itself (electron/main.cjs)
+  const isDesktopApp = location.protocol === "app:";
 </script>
 
 {#if $isFirmwareModalOpen}
@@ -244,18 +247,20 @@
           </div>
           <div class="instructions-heading">Instructions:</div>
           <ol class="instructions-list">
-            <li>
-              This utility needs a browser with WebUSB support: an up-to-date
-              Google Chrome, Microsoft Edge or Opera on desktop. It will not
-              work in Firefox or Safari.
-            </li>
+            {#if !isDesktopApp}
+              <li>
+                This utility needs a browser with WebUSB support: an up-to-date
+                Google Chrome, Microsoft Edge or Opera on desktop. It will not
+                work in Firefox or Safari.
+              </li>
+            {/if}
               <li>
                 Download the official <strong>{STOCK_FIRMWARE_FILE}</strong>
                 from
                 <a href={STOCK_FIRMWARE_URL} target="_blank" rel="noopener"
                   >Cyma Forma</a
                 >, then choose it below. It is checked and patched to {LATEST_FIRMWARE_STRING}
-                in your browser.
+                on your computer.
               </li>
             <li>
               Locate the <strong>BOOT</strong> button of the RND synth. It is on
@@ -270,12 +275,14 @@
             <li>
               Click the <strong>"CONNECT"</strong> button below.
             </li>
-            <li>If necessary, grant the browser permission to use WebUSB.</li>
-            <li>
-              In the dialog that pops up, select <strong
-                >"DFU in FS Mode"</strong
-              > and connect.
-            </li>
+            {#if !isDesktopApp}
+              <li>If necessary, grant the browser permission to use WebUSB.</li>
+              <li>
+                In the dialog that pops up, select <strong
+                  >"DFU in FS Mode"</strong
+                > and connect.
+              </li>
+            {/if}
             <li>
               <strong>{LATEST_FIRMWARE_STRING}</strong> will be installed.
             </li>

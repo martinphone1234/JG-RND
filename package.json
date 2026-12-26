@@ -1,7 +1,8 @@
 {
   "name": "rnd-editor",
+  "productName": "RND Editor",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Unofficial patch librarian, editor and firmware v1.4 patcher for the Cyma Forma RND synth, based on JG-RND",
   "main": "electron/main.cjs",
   "type": "module",
@@ -11,7 +12,8 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "desktop": "vite build && electron .",
-    "desktop:dist": "vite build && electron-builder --publish never"
+    "desktop:dist": "vite build && electron-builder --publish never",
+    "desktop:mac": "sh electron/mac/build.sh"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
@@ -39,7 +41,7 @@
     },
     "files": [
       "dist/**/*",
-      "electron/**/*",
+      "electron/main.cjs",
       "package.json"
     ],
     "icon": "electron/icon.png",
@@ -59,16 +61,21 @@
     },
     "mac": {
       "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
+        "dir"
       ],
       "category": "public.app-category.music",
-      "identity": null
+      "icon": "electron/mac/icon.icns",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "electronLanguages": [
+        "en"
+      ],
+      "extraResources": [
+        {
+          "from": "release/mac-parts/Uninstall RND Editor.app",
+          "to": "Uninstall RND Editor.app"
+        }
+      ]
     },
     "linux": {
       "target": [

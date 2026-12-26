@@ -22,8 +22,8 @@ the editor and do not flash your RND.
 ## Using the editor
 
 - The editor changes settings on your RND. It can also delete patterns that are saved on it.
-- Your library and presets are stored in your browser. Clearing browser data, a browser fault or an error in the editor
-  can erase them. Export your library regularly and keep your own copies of anything you care about.
+- Your library and presets are stored in your browser, or in the Mac app if you use that. Clearing browser data, a fault
+  or an error in the editor can erase them. Export your library regularly and keep your own copies of anything you care about.
 - Sounds can become loud suddenly, for example when you load a patch, change a setting or flash the RND. Turn the volume
   down first, above all with headphones. Loud sound can damage your hearing and your equipment.
 - Do not rely on it for a performance or other critical use without testing it thoroughly yourself.

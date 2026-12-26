@@ -9,7 +9,8 @@ RND synth. It is a fork of
 > The editor can change or delete data on your RND. There is no warranty, and the authors are not liable for any damage or
 > loss. Read the full [disclaimer](DISCLAIMER.md) before you use the editor or install the firmware.
 
-It needs Chrome, Edge or Opera on a computer (Web MIDI and WebUSB). Safari and Firefox do not work.
+It needs Chrome, Edge or Opera on a computer (Web MIDI and WebUSB), or its own [Mac app](#mac-app). Safari and Firefox
+do not work.
 
 **Status:** editor patch 2 has been flashed to and checked on one physical RND, and passes the emulator tests. See
 [What has been tested](#what-has-been-tested).
@@ -45,7 +46,23 @@ The first time, install [Node.js](https://nodejs.org/) 24 or newer, then run thi
     npm run build
 
 After that, on a Mac, double-click `Open RND Editor.command`. On Windows or Linux, run `npm run preview` and open the
-address it shows. Always use the same address: the browser keeps your library per address. Plug in the RND and allow MIDI access when the browser asks.
+address it shows. Always use the same address: the browser keeps your library per address. Plug in the RND and allow MIDI
+access when the browser asks.
+
+### Mac app
+
+On a Mac with Apple silicon (M1 or newer) and macOS 13 or newer, the editor can also be an app of its own, without a
+browser. After `npm ci`, run `npm run desktop:mac`. It needs Apple's command line tools (`xcode-select --install`) and
+downloads Electron (115 MB). It makes `release/RND-Editor-<version>-mac-arm64.dmg`, with two items in it:
+
+- **Install RND Editor** puts the app in the Applications folder. It shows the disclaimer first and asks for your Mac password.
+- **Uninstall RND Editor** moves the app to the Trash. Your library and presets stay unless you choose to remove them too.
+  It is also in the app's own menu, under RND Editor.
+
+The app is not signed with an Apple certificate. If macOS blocks a copy that came from another computer, allow it under
+System Settings > Privacy & Security. The app has its own library: move patches over with EXPORT PATCHES in the browser
+and IMPORT PATCHES in the app. Presets do not move with them. Do not use the app and the browser version at the same time,
+as both would answer the RND.
 
 ## Install the firmware
 
@@ -134,6 +151,9 @@ On one physical RND (December 2026, editor patches 1 and 2, flashed from a Mac):
   library after a power cycle, the synth player, the hold-to-save switch and the factory reset
 
 Tested in the emulator only: a full RND (99 patterns).
+
+The Mac app was started and checked for storage, MIDI access, export and finding no RND in boot mode. Flashing from the app
+has not been tried on a real RND.
 
 Not tested: other RND units, Windows and Linux, and long sessions. The patch's processor load has not been measured;
 listening turned up no crackles or dropouts.

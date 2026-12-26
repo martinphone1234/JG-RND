@@ -5,7 +5,9 @@
 // (needed for Web MIDI / WebUSB), fetch() of public/firmware/*.json works, and the library's
 // IndexedDB / localStorage keep one stable origin between launches.
 
-const { app, BrowserWindow, Menu, net, protocol, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, Menu, net, protocol, session, shell } = require("electron");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
@@ -40,9 +42,9 @@ function serveDist() {
   });
 }
 
-// STMicroelectronics DFU bootloader, as requested by the firmware flasher (flasherService.ts)
-const isDfuDevice = (device) =>
-  device.vendorId === 0x0483 || (device.deviceClass === 0xfe && device.deviceSubclass === 0x01);
+// The STM32 boot mode ("DFU in FS Mode"). Other STMicroelectronics devices, which many instruments
+// are, must never be offered to the flasher.
+const isDfuDevice = (device) => device.vendorId === 0x0483 && device.productId === 0xdf11;
 
 function setUpPermissions() {
   const ses = session.defaultSession;
@@ -54,11 +56,19 @@ function setUpPermissions() {
   ses.setPermissionCheckHandler((_webContents, permission) => allowed.has(permission));
   ses.setDevicePermissionHandler((details) => details.deviceType === "usb");
 
-  // Electron has no device chooser like Chrome's: pick the RND in DFU mode automatically
+  // Electron has no device chooser like Chrome's: take the one device in boot mode, never guess
   ses.on("select-usb-device", (event, details, callback) => {
     event.preventDefault();
-    const device = details.deviceList.find(isDfuDevice) ?? details.deviceList[0];
-    callback(device?.deviceId);
+    const devices = details.deviceList.filter(isDfuDevice);
+    if (devices.length === 1) return callback(devices[0].deviceId);
+    callback();
+    dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      message: devices.length ? "More than one device is in boot mode" : "No RND in boot mode found",
+      detail: devices.length
+        ? "Unplug the others, so that only the RND is connected in boot mode, then click CONNECT again."
+        : "Hold the RND's BOOT button while plugging it in, then click CONNECT again.",
+    });
   });
 }
 
@@ -68,7 +78,7 @@ function createWindow() {
     height: 1080,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: "#0b0c0e",
+    backgroundColor: "#18182a",
     title: "RND Editor",
     autoHideMenuBar: true,
     webPreferences: {
@@ -101,19 +111,44 @@ app.on("second-instance", () => {
   mainWindow.focus();
 });
 
+// Runs a copy of the uninstaller, as it moves the app it came in to the Trash
+async function uninstall() {
+  const name = "Uninstall RND Editor.app";
+  const copy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "rnd-editor-")), name);
+  fs.cpSync(path.join(process.resourcesPath, name), copy, { recursive: true, verbatimSymlinks: true });
+  const error = await shell.openPath(copy);
+  if (error) dialog.showErrorBox("The uninstaller could not be opened", error);
+}
+
+function macMenu() {
+  return Menu.buildFromTemplate([
+    {
+      role: "appMenu",
+      submenu: [
+        { role: "about" },
+        ...(app.isPackaged ? [{ label: "Uninstall RND Editor…", click: uninstall }] : []),
+        { type: "separator" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
+        { type: "separator" },
+        { role: "quit" },
+      ],
+    },
+    { role: "editMenu" },
+    { role: "viewMenu" },
+    { role: "windowMenu" },
+  ]);
+}
+
 app.whenReady().then(() => {
-  // No menu bar on Windows / Linux (copy / paste in text fields still work); macOS keeps its
-  // default app menu, which is what provides Cmd+C / Cmd+V there
-  if (process.platform !== "darwin") Menu.setApplicationMenu(null);
+  // No menu bar on Windows / Linux (copy / paste in text fields still work); on macOS the menu
+  // is what provides Cmd+C / Cmd+V
+  Menu.setApplicationMenu(process.platform === "darwin" ? macMenu() : null);
   serveDist();
   setUpPermissions();
   createWindow();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
 });
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
+// Also on macOS: an open app would keep hold of the RND
+app.on("window-all-closed", () => app.quit());
