@@ -29,7 +29,7 @@ patches and a choice of which pattern types to generate. All of that is still he
 | **Edit the synths** | Change the oscillators, filters, envelopes and LFOs of every synth, not only the ones the RND picked for you. |
 | **Stay in key** | Play chromatically, or lock the keys to any root note and one of 20 scales. |
 | **Knobs you can read** | Each value is written large inside its knob, with a pointer and a mark at the original position. Anything you changed turns amber. |
-| **Presets** | Save your own synth sounds, and put them on a track of the playing pattern. |
+| **Presets** | Save your own synth sounds, put them on a track of the playing pattern, and export them to a file as a backup or for another computer. |
 | **Original means original** | A patch plays exactly as it was generated unless you saved changes to it. Forgotten tweaks no longer creep in. |
 | **More reliable recall** | A synth you changed on a track is always restored, with its own settings. A solo left on can no longer silence the next patch. |
 | **You choose how the button works** | One tick box turns hold-to-save off, and the button behaves as on the official firmware again. The RND remembers it. |
@@ -61,7 +61,7 @@ downloads Electron (115 MB). It makes `release/RND-Editor-<version>-mac-arm64.dm
 
 The app is not signed with an Apple certificate. If macOS blocks a copy that came from another computer, allow it under
 System Settings > Privacy & Security. The app has its own library: move patches over with EXPORT PATCHES in the browser
-and IMPORT PATCHES in the app. Presets do not move with them. Do not use the app and the browser version at the same time,
+and IMPORT PATCHES in the app, and synth player presets with EXPORT PRESETS and IMPORT PRESETS in the EDITOR menu. Do not use the app and the browser version at the same time,
 as both would answer the RND.
 
 ## Install the firmware

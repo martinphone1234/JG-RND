@@ -26,6 +26,7 @@ import {
   applyProceduralPatchLevels,
   applyAlteredControls,
 } from '../stores';
+import { downloadText } from '../download';
 import { get } from 'svelte/store';
 
 /**
@@ -130,17 +131,7 @@ export function exportPatchesToCsv(patches: PatchRecord[]): void {
   }
 
   const csvContent = lines.join('\r\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-
-  const a = document.createElement('a');
-  a.href = url;
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  a.download = `rnd_synth_patches_${timestamp}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadText(csvContent, 'rnd_synth_patches', 'csv', 'text/csv;charset=utf-8;');
 }
 
 /**

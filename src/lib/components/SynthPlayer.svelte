@@ -19,7 +19,7 @@
     SYNTHS,
     formatSetting,
     inScale,
-    loadPresets,
+    presetsStore,
     scaleNote,
     snapToScale,
     storePresets,
@@ -28,6 +28,7 @@
   } from "../midi/synths";
   import Knob from "./Knob.svelte";
   import Icon from "./Icon.svelte";
+  import PresetFiles from "./PresetFiles.svelte";
 
   const RANGES = [
     { value: 0, label: "Short" },
@@ -242,13 +243,12 @@
   });
 
   // ===== Presets =====
-  let presets = $state<Preset[]>(loadPresets());
+  const presets = $derived($presetsStore);
   let presetName = $state("");
   const enginePresets = $derived(presets.filter((p) => p.sound.engine === engine));
 
   function savePresets(next: Preset[]) {
     if (storePresets(next)) {
-      presets = next;
       message = "";
     } else {
       message = "The browser could not store the preset. Its storage may be full or blocked.";
@@ -395,6 +395,7 @@
         {:else}
           <p class="hint">No presets for {SYNTH_ENGINES[engine]} yet.</p>
         {/if}
+        <div class="preset-files"><PresetFiles /></div>
         {#if $selectedPatch && usableTracks.length > 0}
           <div class="use">
             <span>Use in the pattern on track</span>
@@ -642,6 +643,7 @@
     white-space: nowrap;
   }
 
+  .preset-files,
   .use {
     margin-top: 10px;
   }

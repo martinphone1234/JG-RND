@@ -22,7 +22,7 @@ on run arguments
 	try
 		set answer to button returned of (display dialog explanation with title "Uninstall RND Editor" buttons {"Cancel", "Also Remove Library", "Keep Library"} default button "Keep Library" cancel button "Cancel" with icon caution)
 		if answer is "Also Remove Library" then
-			display dialog "Remove your patch library and presets too?" & return & return & "They go to the Trash and are lost once you empty it. If you want a copy, cancel and use EXPORT PATCHES in the editor first. That copy does not include presets." with title "Uninstall RND Editor" buttons {"Cancel", "Remove"} default button "Cancel" cancel button "Cancel" with icon stop
+			display dialog "Remove your patch library and presets too?" & return & return & "They go to the Trash and are lost once you empty it. If you want a copy, cancel and use EXPORT PATCHES and EXPORT PRESETS in the editor first." with title "Uninstall RND Editor" buttons {"Cancel", "Remove"} default button "Cancel" cancel button "Cancel" with icon stop
 		end if
 	on error number -128
 		return

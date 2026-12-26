@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PresetFiles from "./PresetFiles.svelte";
   import { onMount } from "svelte";
   import {
     midiStore,
@@ -209,6 +210,10 @@
               )}%.
             </span>
           </div>
+        </div>
+        <div class="options-section">
+          <div class="options-section-title">SYNTH PLAYER PRESETS</div>
+          <PresetFiles />
         </div>
         <div class="options-section">
           <div class="options-section-title">RND BUTTON</div>
