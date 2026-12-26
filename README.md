@@ -4,6 +4,11 @@ The MOC version of JG-RND: an unofficial patch librarian, editor and firmware pa
 RND synth. It is a fork of
 [JG-RND](https://github.com/jgharding/JG-RND) by jgharding, moved from firmware v1.3 to the official **v1.4**.
 
+> **⚠️ Use at your own risk.** This is an unofficial hobby project, not supported by Cyma Forma or Bambounou. Flashing
+> firmware can fail and leave your RND not working, may affect your warranty, and cannot be guaranteed to be reversible.
+> The editor can change or delete data on your RND. There is no warranty, and the authors are not liable for any damage or
+> loss. Read the full [disclaimer](DISCLAIMER.md) before you use the editor or install the firmware.
+
 It needs Chrome, Edge or Opera on a computer (Web MIDI and WebUSB). Safari and Firefox do not work.
 
 **Status:** editor patch 2 has been flashed to and checked on one physical RND, and passes the emulator tests. See
@@ -16,6 +21,8 @@ localhost. Plug in the RND and allow MIDI access when the browser asks.
 
 ## Install the firmware
 
+**Flashing is entirely at your own risk; see the [disclaimer](DISCLAIMER.md).**
+
 The editor needs a small patch on top of the official firmware. No Cyma Forma firmware is included: you supply the
 official file, and the editor checks it, patches it and checks the result before anything is written.
 
@@ -24,7 +31,7 @@ official file, and the editor checks it, patches it and checks the result before
 3. In the editor, click the EDITOR badge, then UPDATE FIRMWARE, and choose that file. It should say VERIFIED.
 4. Hold the RND's BOOT button (on the edge of the board, opposite the connectors) while plugging it in. The power LED
    stays on and the tempo LED stays off.
-5. Click CONNECT, choose "DFU in FS Mode", and leave it plugged in until it finishes.
+5. Tick the box to accept the risk, click CONNECT, choose "DFU in FS Mode", and leave it plugged in until it finishes.
 6. The status bar should then show `FIRMWARE: v1.4 + editor patch 2 (LATEST)`.
 
 Keep the volume low the first time. **To go back**, repeat step 4 and use
@@ -118,6 +125,7 @@ Cyma Forma's firmware.
 
 ## Disclaimer and licence
 
-Use at your own risk, with no warranty. This project is not made, endorsed or supported by Cyma Forma or Bambounou;
-please do not ask them for help with it. The editor and patch code are under the MIT [LICENSE](LICENSE), which does not
+You use the editor and install the firmware patch entirely at your own risk, with no warranty and no liability. The full
+[DISCLAIMER](DISCLAIMER.md) applies. This project is not made, endorsed or supported by Cyma Forma or Bambounou; please do
+not ask them for help with it. The editor and patch code are under the MIT [LICENSE](LICENSE), which does not
 cover the RND firmware itself.

@@ -1,13 +1,17 @@
 NOTICE: FIRMWARE IS NOT COVERED BY THIS LICENSE
 
 The MIT License below covers the JG-RND editor source code and the original 
-patch code written by jgharding. It does NOT cover the RND synth firmware.
+patch code written by jgharding, and the changes made to them in this fork. It
+does NOT cover the RND synth firmware.
 
-The firmware files in public/firmware/ are based on Cyma Forma's RND firmware, 
-which is Cyma Forma's work and belongs to them. A modified version is hosted 
-here for flashing your own RND only. This repository does not grant you, and 
-cannot grant any right to copy, redistribute or reuse that firmware. 
-Do not redistribute it.
+The RND firmware is Cyma Forma's work and belongs to them. The current files of
+this repository do not contain it, only a patch for a copy that you supply
+yourself. This repository does not grant you, and cannot grant, any right to
+copy, redistribute or reuse that firmware, original or patched, including any
+copy found in the repository's history. Do not redistribute it.
+
+See DISCLAIMER.md: use of the editor and of the firmware patch is at your own
+risk.
 
 MIT License
 

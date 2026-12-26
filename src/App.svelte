@@ -3,11 +3,13 @@
   import Librarian from "./lib/components/Librarian.svelte";
   import PatchEditor from "./lib/components/PatchEditor.svelte";
   import SynthPlayer from "./lib/components/SynthPlayer.svelte";
+  import Disclaimer from "./lib/components/Disclaimer.svelte";
   import FirmwareModal from "./lib/components/FirmwareModal.svelte";
   import {
     midiStore,
     midiActivityStore,
     connectedFirmware,
+    isDisclaimerOpen,
     isFirmwareModalOpen,
     viewStore,
   } from "./lib/stores";
@@ -50,6 +52,9 @@
           target="_blank"
           rel="noopener noreferrer"
           class="status-link">MOC VERSION OF JG-RND</a
+        >
+        <button type="button" class="risk-link" onclick={() => isDisclaimerOpen.set(true)}
+          >DISCLAIMER</button
         >
       </span>
     </div>
@@ -103,9 +108,21 @@
 
   <!-- Firmware patcher (opened from UPDATE FIRMWARE in the options menu, or the status bar) -->
   <FirmwareModal />
+  <Disclaimer />
 </div>
 
 <style>
+  .risk-link {
+    margin-left: 10px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-orange-text);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
   .app-layout {
     display: flex;
     flex-direction: column;

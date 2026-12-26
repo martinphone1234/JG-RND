@@ -708,6 +708,9 @@ export const libraryLoadedStore = writable<boolean>(false);
 // The RND's own settings, read when it connects; null while unknown (not connected or firmware without them)
 export const holdToSaveStore = writable<boolean | null>(null);
 
+// The "use at your own risk" notice: shown at the first start, and from the status bar
+export const isDisclaimerOpen = writable<boolean>(false);
+
 // Message about the last import of patterns saved on the RND
 export const rndImportStore = writable<{ text: string; error: boolean } | null>(null);
 

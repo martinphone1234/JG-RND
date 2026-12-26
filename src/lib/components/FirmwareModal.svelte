@@ -2,6 +2,7 @@
   import {
     isFirmwareModalOpen,
     connectedFirmware,
+    isDisclaimerOpen,
   } from "../stores";
   import {
     LATEST_FIRMWARE_STRING,
@@ -34,6 +35,8 @@
   let patchedBuffer: ArrayBuffer | null = $state(null);
   let patchStatus: "none" | "verifying" | "ok" | "error" = $state("none");
   let patchError = $state("");
+  // Asked again each time the patcher is opened
+  let riskAccepted = $state(false);
 
   let unsubscribe: (() => void) | null = null;
 
@@ -64,7 +67,7 @@
   );
 
   // Something flashable is ready: a custom file, or the verified patched official file
-  const canFlash = $derived(!!customBuffer || !!patchedBuffer);
+  const canFlash = $derived(riskAccepted && (!!customBuffer || !!patchedBuffer));
 
   function closeModal() {
     if (isBusy) return;
@@ -73,6 +76,7 @@
     customFile = null;
     customBuffer = null;
     customFileName = "";
+    riskAccepted = false;
     clearStockFile();
   }
 
@@ -224,14 +228,19 @@
           <div class="disclaimer">
             <strong>DISCLAIMER:</strong> This editor and firmware patch are an
             unofficial hobby project, not made, endorsed or supported by Cyma
-            Forma or Bambounou. Use is at your own risk and without any
-            warranty; do not contact Cyma Forma for help with it. You can return
-            to the official firmware at any time on
+            Forma or Bambounou; do not contact them for help with it. You install
+            it entirely at your own risk and without any warranty. Flashing can
+            fail and leave your RND not working, temporarily or permanently, and
+            may affect your warranty. The authors are not liable for any damage
+            or loss. You can normally return to the official firmware on
             <a
               href="https://updater.cymaforma.com/"
               target="_blank"
               rel="noopener">Cyma Forma's own update page</a
-            >.
+            >, but that is not guaranteed.
+            <button type="button" class="disclaimer-link" onclick={() => isDisclaimerOpen.set(true)}
+              >Read the full notice</button
+            >
           </div>
           <div class="instructions-heading">Instructions:</div>
           <ol class="instructions-list">
@@ -340,6 +349,14 @@
             </div>
           {/if}
 
+          <label class="risk-row">
+            <input type="checkbox" bind:checked={riskAccepted} disabled={isBusy} />
+            <span>
+              I have read the disclaimer. I install this firmware at my own risk and
+              accept that it could damage my RND.
+            </span>
+          </label>
+
           <!-- Connection & Action Row -->
           <div class="connect-action-row">
             {#if flasherState.status === "idle" || flasherState.status === "ready" || flasherState.status === "error"}
@@ -350,7 +367,9 @@
                 disabled={!isWebUsb || !canFlash}
                 title={canFlash
                   ? undefined
-                  : `Choose ${STOCK_FIRMWARE_FILE} first`}
+                  : riskAccepted
+                    ? `Choose ${STOCK_FIRMWARE_FILE} first`
+                    : "Accept the risk first"}
               >
                 CONNECT
               </button>
@@ -682,6 +701,32 @@
 
   .disclaimer strong {
     color: #ff9800;
+  }
+
+  .disclaimer-link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-orange-text);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .risk-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0;
+    color: #e2e8f0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+
+  .risk-row input {
+    margin: 2px 0 0;
+    accent-color: var(--color-orange);
   }
 
   .instructions-list {
