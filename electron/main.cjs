@@ -101,6 +101,21 @@ function createWindow() {
     }
   });
 
+  // The page refuses to be closed or reloaded while it updates the RND's firmware (FirmwareModal.svelte)
+  let explaining = false;
+  mainWindow.webContents.on("will-prevent-unload", async () => {
+    if (explaining) return;
+    explaining = true;
+    await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      message: "The RND's firmware is being updated",
+      detail:
+        "Closing or reloading the app now could leave the RND not starting. Wait until the update is complete.\n\n" +
+        "If it has clearly stopped moving, unplug the RND. You can then close the app, and start the update again.",
+    });
+    explaining = false;
+  });
+
   mainWindow.loadURL(`${SCHEME}://${HOST}/index.html`);
   mainWindow.on("closed", () => (mainWindow = null));
 }

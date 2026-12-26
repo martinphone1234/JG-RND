@@ -144,6 +144,9 @@
   const isDesktopApp = location.protocol === "app:";
 </script>
 
+<!-- Leaving now would interrupt the update: a browser asks first, the Mac app refuses (electron/main.cjs) -->
+<svelte:window onbeforeunload={(e) => isBusy && e.preventDefault()} />
+
 {#if $isFirmwareModalOpen}
   <div
     class="modal-backdrop"
