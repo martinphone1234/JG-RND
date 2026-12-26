@@ -23,7 +23,7 @@
   import GlobalEditor from "./GlobalEditor.svelte";
   import TrackEditor from "./TrackEditor.svelte";
   import Knob from "./Knob.svelte";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
 
   // Top row layout by editor width (knobs never shrink):
   //  - full: trigger button + all five mixer boxes on one row, reverb controls below
@@ -170,7 +170,8 @@
     void masterDropped;
     void reverbFolded;
     void masterWrapped;
-    measureTopRow();
+    void buttonSize; // the button follows the knobs box's height, so the row changes with it
+    tick().then(measureTopRow);
   });
 
   onMount(() => {
@@ -614,10 +615,10 @@
 
   .reverb-box-title {
     font-family: "Chakra Petch", monospace;
-    font-size: 9.5px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.8px;
-    color: #94a3b8;
+    color: #c9c9e9;
   }
 
   .reverb-knobs-row {
@@ -647,9 +648,9 @@
   }
 
   .decay-composite-box.active {
-    border-color: rgba(56, 189, 248, 0.65);
+    border-color: rgba(255, 184, 92, 0.65);
     box-shadow:
-      0 0 12px rgba(56, 189, 248, 0.25),
+      0 0 12px rgba(255, 184, 92, 0.25),
       var(--box-shadow-inset-box);
   }
 
@@ -658,10 +659,10 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 68px;
-    min-width: 68px;
-    max-width: 68px;
-    padding: 6px 8px;
+    width: 80px;
+    min-width: 80px;
+    max-width: 80px;
+    padding: 6px 5px;
     box-sizing: border-box;
   }
 
@@ -695,9 +696,9 @@
     justify-content: center;
     gap: 2px;
     border-radius: 4px;
-    border: 1px solid var(--color-orange);
+    border: 1px solid var(--color-accent);
     background: var(--bg-surface);
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
     cursor: pointer;
     user-select: none;
     transition: all 0.12s ease;
@@ -715,73 +716,74 @@
     font-weight: 700;
     letter-spacing: 0.8px;
     line-height: 1;
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
   }
 
   .inf-btn .btn-sub,
   .latch-btn .btn-sub {
     font-family: "JetBrains Mono", monospace;
-    font-size: 7px;
+    font-size: 8.5px;
     font-weight: 600;
     letter-spacing: 0.3px;
-    color: var(--color-orange-text-light);
+    color: var(--color-accent-text-light);
     line-height: 1;
   }
 
   .inf-btn:hover:not(.active),
   .latch-btn:hover:not(.latched) {
-    background: var(--color-orange);
-    border-color: var(--color-orange);
-    color: #0b0d10;
-    box-shadow: 0 0 8px var(--color-orange-glow);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--on-accent);
+    box-shadow: 0 0 8px var(--color-accent-glow);
   }
 
   .inf-btn:hover:not(.active) .btn-text,
   .latch-btn:hover:not(.latched) .btn-text,
   .inf-btn:hover:not(.active) .btn-sub,
   .latch-btn:hover:not(.latched) .btn-sub {
-    color: #0b0d10;
+    color: var(--on-accent);
   }
 
   .latch-btn:active:not(.latched) {
-    background: var(--color-orange-dark);
-    border-color: var(--color-orange-dark);
-    color: #0b0d10;
+    background: var(--color-accent-dark);
+    border-color: var(--color-accent-dark);
+    color: var(--on-accent);
   }
 
   .inf-btn:active,
   .inf-btn.active {
-    background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-    border-color: #bae6fd;
-    color: #ffffff;
+    background: linear-gradient(180deg, var(--color-changed) 0%, var(--color-changed-dark) 100%);
+    border-color: var(--color-changed-light);
+    color: var(--on-accent);
     box-shadow:
-      0 0 12px rgba(56, 189, 248, 0.6),
+      0 0 12px rgba(255, 184, 92, 0.6),
       inset 0 1px 2px rgba(255, 255, 255, 0.4);
     transform: translateY(1px);
     transition: none;
   }
 
   .inf-btn:active .btn-text,
-  .inf-btn.active .btn-text {
-    color: #ffffff;
+  .inf-btn.active .btn-text,
+  .latch-btn.latched .btn-text {
+    color: var(--on-accent);
   }
 
   .inf-btn:active .btn-sub,
   .inf-btn.active .btn-sub {
-    color: rgba(255, 255, 255, 0.95);
+    color: var(--on-accent);
   }
 
   .latch-btn.latched {
-    background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
-    border-color: #7dd3fc;
-    color: #ffffff;
+    background: linear-gradient(180deg, var(--color-changed) 0%, var(--color-changed-dark) 100%);
+    border-color: var(--color-changed-light);
+    color: var(--on-accent);
     box-shadow:
-      0 0 12px rgba(14, 165, 233, 0.55),
+      0 0 12px rgba(255, 184, 92, 0.55),
       inset 0 1px 2px rgba(255, 255, 255, 0.35);
   }
 
   .latch-btn.latched .btn-sub {
-    color: #ffffff;
+    color: var(--on-accent);
     font-weight: 700;
   }
 
@@ -799,12 +801,12 @@
   .knobs-box.inactive {
     opacity: 0.35;
     filter: grayscale(1);
-    border-color: #1a1e26;
+    border-color: #1d1d3f;
     box-shadow: none;
   }
 
   .knobs-box.master-box {
-    border-color: var(--color-orange-glow);
+    border-color: var(--color-accent-glow);
     background: hsla(
       var(--accent-hue),
       var(--accent-sat),
@@ -822,20 +824,20 @@
 
   .box-title {
     font-family: "Chakra Petch", monospace;
-    font-size: 9.5px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.8px;
-    color: #94a3b8;
+    color: #c9c9e9;
   }
 
   .box-title.master-title {
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
   }
 
   .box-sub {
     font-family: "JetBrains Mono", monospace;
-    font-size: 7.5px;
-    color: #64748b;
+    font-size: 9px;
+    color: #9292d3;
     letter-spacing: 0.3px;
   }
 
@@ -871,7 +873,7 @@
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 1px;
-    color: #f1f5f9;
+    color: #eeeefc;
   }
 
   .tracks-grid {

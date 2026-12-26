@@ -40,7 +40,7 @@
   const isRerolled = $derived(getRerollCount($rerolledTracksStore[trackIndex]) > 0);
 
   // Until a recalled patch's seed dump confirms its engines, only a saved engine change or a reroll
-  // shows blue, so stale stored engines don't flash as edits.
+  // shows as changed, so stale stored engines don't flash as edits.
   const isEngineChanged = $derived(
     ($isSeedDumpPendingStore
       ? isRerolled || $selectedPatch?.altered?.engines?.[trackIndex] !== undefined
@@ -284,8 +284,8 @@
   .track-strip.muted,
   .track-strip.soloed,
   .track-strip.rerolled {
-    border-color: #38bdf8;
-    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+    border-color: var(--color-changed);
+    box-shadow: 0 0 12px rgba(255, 184, 92, 0.25);
   }
 
   .track-header {
@@ -314,15 +314,15 @@
   }
 
   .track-num.inactive {
-    color: #4b5563;
+    color: #9292d3;
   }
 
   .ch-reroll-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: #38bdf8;
-    filter: drop-shadow(0 0 2px #38bdf8) drop-shadow(0 0 5.5px rgba(56, 189, 248, 0.85));
+    color: var(--color-changed);
+    filter: drop-shadow(0 0 2px var(--color-changed)) drop-shadow(0 0 5.5px rgba(255, 184, 92, 0.85));
     animation: ch-reroll-pulse 2s infinite ease-in-out;
     line-height: 1;
   }
@@ -330,11 +330,11 @@
   @keyframes ch-reroll-pulse {
     0%,
     100% {
-      filter: drop-shadow(0 0 2px #38bdf8) drop-shadow(0 0 5px rgba(56, 189, 248, 0.75));
+      filter: drop-shadow(0 0 2px var(--color-changed)) drop-shadow(0 0 5px rgba(255, 184, 92, 0.75));
       opacity: 0.9;
     }
     50% {
-      filter: drop-shadow(0 0 3.5px #38bdf8) drop-shadow(0 0 8px rgba(56, 189, 248, 1));
+      filter: drop-shadow(0 0 3.5px var(--color-changed)) drop-shadow(0 0 8px rgba(255, 184, 92, 1));
       opacity: 1;
     }
   }
@@ -347,8 +347,8 @@
 
   .live-toggle-btn {
     background: var(--bg-surface);
-    border: 1px solid var(--color-orange);
-    color: var(--color-orange-text);
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent-text);
     padding: 4px 8px;
     border-radius: 3px;
     font-family: "Chakra Petch", monospace;
@@ -365,8 +365,8 @@
   .live-toggle-btn.inactive-btn {
     opacity: 0.35;
     background: var(--bg-sub-box);
-    border-color: #1a1e26;
-    color: #4b5563;
+    border-color: #1d1d3f;
+    color: #9292d3;
     cursor: not-allowed;
     pointer-events: none;
     box-shadow: none;
@@ -375,7 +375,7 @@
   .mute-btn:hover:not(:disabled):not(.active) {
     background: #ef4444;
     border-color: #ef4444;
-    color: #0b0d10;
+    color: var(--on-accent);
     box-shadow: 0 0 8px rgba(239, 68, 68, 0.45);
   }
 
@@ -387,17 +387,17 @@
   }
 
   .solo-btn:hover:not(:disabled):not(.active) {
-    background: var(--color-orange);
-    border-color: var(--color-orange);
-    color: #0b0d10;
-    box-shadow: 0 0 8px var(--color-orange-glow);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--on-accent);
+    box-shadow: 0 0 8px var(--color-accent-glow);
   }
 
   .solo-btn.active {
-    background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-    border-color: #7dd3fc;
-    color: #ffffff;
-    box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+    background: linear-gradient(180deg, var(--color-changed) 0%, var(--color-changed-dark) 100%);
+    border-color: var(--color-changed-light);
+    color: var(--on-accent);
+    box-shadow: 0 0 8px rgba(255, 184, 92, 0.55);
   }
 
   .live-action-row {
@@ -408,8 +408,8 @@
 
   .live-action-btn {
     background: var(--bg-surface);
-    border: 1px solid var(--color-orange);
-    color: var(--color-orange-text);
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent-text);
     padding: 6px 4px;
     border-radius: 3px;
     font-family: "Chakra Petch", monospace;
@@ -425,14 +425,14 @@
   }
 
   .live-action-btn:hover:not(:disabled) {
-    background: var(--color-orange);
-    border-color: var(--color-orange);
-    color: #0b0d10;
-    box-shadow: 0 0 8px var(--color-orange-glow);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--on-accent);
+    box-shadow: 0 0 8px var(--color-accent-glow);
   }
 
   .live-action-btn:active:not(:disabled) {
-    background: var(--color-orange-dark);
+    background: var(--color-accent-dark);
     transform: translateY(1px);
   }
 
@@ -441,7 +441,7 @@
     opacity: 0.35;
     background: var(--bg-sub-box);
     border-color: var(--border-subtle);
-    color: #4b5563;
+    color: #9292d3;
     cursor: not-allowed;
     pointer-events: none;
     box-shadow: none;
@@ -467,8 +467,8 @@
 
   .cmd-sub {
     font-family: "JetBrains Mono", monospace;
-    font-size: 8.5px;
-    color: #94a3b8;
+    font-size: 9.5px;
+    color: #c9c9e9;
   }
 
   .field-group {
@@ -481,7 +481,7 @@
     font-family: "Chakra Petch", monospace;
     font-size: 9.5px;
     font-weight: 700;
-    color: #94a3b8;
+    color: #c9c9e9;
     letter-spacing: 0.4px;
   }
 
@@ -489,7 +489,7 @@
   .track-select {
     width: 100%;
     background: var(--bg-surface);
-    color: #e2e8f0;
+    color: #dadaf8;
     border: 1px solid var(--border-box);
     border-radius: 3px;
     padding: 5px 8px;
@@ -500,37 +500,37 @@
   }
 
   .track-select:focus {
-    border-color: var(--color-orange);
+    border-color: var(--color-accent);
   }
 
   .track-select:disabled {
     cursor: default;
     pointer-events: none;
-    opacity: 0.65;
+    opacity: 0.85;
     background: var(--bg-sub-box);
     border-color: var(--border-subtle);
-    color: #cbd5e1;
+    color: #b9b9f3;
     transition: all 0.15s ease;
   }
 
   .track-select.engine-select {
-    color: var(--color-orange);
+    color: var(--color-accent);
     font-weight: 700;
   }
 
   .track-select.engine-select:disabled {
-    color: var(--color-orange);
+    color: var(--color-accent);
     font-weight: 700;
     opacity: 0.95;
   }
 
   .track-select.engine-select.is-changed,
   .track-select:disabled.is-changed {
-    outline: 1px solid #38bdf8 !important;
-    border-color: #38bdf8 !important;
-    box-shadow: 0 0 8px rgba(56, 189, 248, 0.45) !important;
-    color: #38bdf8 !important;
-    background: #111827 !important;
+    outline: 1px solid var(--color-changed) !important;
+    border-color: var(--color-changed) !important;
+    box-shadow: 0 0 8px rgba(255, 184, 92, 0.45) !important;
+    color: var(--color-changed) !important;
+    background: #1b1b39 !important;
     opacity: 0.95 !important;
   }
 </style>

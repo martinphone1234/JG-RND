@@ -392,7 +392,7 @@
     background: var(--bg-panel);
     border-bottom: 2px solid var(--border-box);
     padding: 7px 20px;
-    color: #e2e8f0;
+    color: #dadaf8;
     font-family: "Space Grotesk", system-ui, sans-serif;
     user-select: none;
     box-shadow: var(--box-shadow-panel);
@@ -409,8 +409,8 @@
 
   .brand-badge {
     flex-shrink: 0;
-    background: var(--color-orange);
-    color: #0b0c0e;
+    background: var(--color-accent);
+    color: var(--on-accent);
     font-family: "Chakra Petch", monospace;
     font-weight: 800;
     font-size: 15px;
@@ -441,7 +441,7 @@
     left: 0;
     width: 300px;
     background: var(--bg-panel);
-    border: 1px solid var(--color-orange);
+    border: 1px solid var(--color-accent);
     border-radius: 4px;
     box-shadow:
       var(--box-shadow-panel),
@@ -458,7 +458,7 @@
     font-weight: 700;
     font-size: 13px;
     letter-spacing: 1.5px;
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
   }
 
   .options-section {
@@ -476,7 +476,7 @@
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 1px;
-    color: #718096;
+    color: #9898d5;
   }
 
   .option-row {
@@ -493,7 +493,7 @@
 
   .option-row input {
     margin: 2px 0 0;
-    accent-color: var(--color-orange);
+    accent-color: var(--color-accent);
     cursor: inherit;
   }
 
@@ -506,7 +506,7 @@
   .option-label {
     font-size: 12px;
     font-weight: 600;
-    color: #e2e8f0;
+    color: #dadaf8;
   }
 
   .zoom-row {
@@ -527,7 +527,7 @@
   .zoom-value {
     width: 56px;
     background: var(--bg-surface);
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
     border: 1px solid var(--border-box);
     border-radius: 3px;
     padding: 2px 6px;
@@ -539,19 +539,19 @@
   }
 
   .zoom-value:focus {
-    border-color: var(--color-orange);
+    border-color: var(--color-accent);
   }
 
   .zoom-slider {
     width: 100%;
     margin: 0;
-    accent-color: var(--color-orange);
+    accent-color: var(--color-accent);
     cursor: pointer;
   }
 
   .firmware-btn {
-    background: var(--color-orange);
-    color: #0b0c0e;
+    background: var(--color-accent);
+    color: var(--on-accent);
     border: none;
     border-radius: 4px;
     padding: 8px 10px;
@@ -573,7 +573,7 @@
   .option-hint {
     font-size: 10px;
     line-height: 1.4;
-    color: #a0aec0;
+    color: #d7d7ef;
   }
 
   .brand-text {
@@ -595,7 +595,7 @@
 
   .brand-sub {
     font-size: 10px;
-    color: #718096;
+    color: #9898d5;
     letter-spacing: 0.8px;
     font-weight: 500;
   }
@@ -614,20 +614,20 @@
   }
 
   .midi-selectors.unconnected {
-    border-color: var(--color-orange);
-    box-shadow: 0 0 10px var(--color-orange-glow);
+    border-color: var(--color-accent);
+    box-shadow: 0 0 10px var(--color-accent-glow);
     animation: midi-warning-pulse 2.2s infinite ease-in-out;
   }
 
   @keyframes midi-warning-pulse {
     0%,
     100% {
-      border-color: var(--color-orange);
-      box-shadow: 0 0 6px var(--color-orange-glow);
+      border-color: var(--color-accent);
+      box-shadow: 0 0 6px var(--color-accent-glow);
     }
     50% {
-      border-color: var(--color-orange-light);
-      box-shadow: 0 0 14px var(--color-orange-glow);
+      border-color: var(--color-accent-light);
+      box-shadow: 0 0 14px var(--color-accent-glow);
     }
   }
 
@@ -641,14 +641,14 @@
     font-family: "Chakra Petch", monospace;
     font-size: 11px;
     font-weight: 700;
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
     letter-spacing: 0.5px;
     transition: color 0.15s ease;
   }
 
   .selector-group select {
     background: var(--bg-surface);
-    color: #cbd5e1;
+    color: #b9b9f3;
     border: 1px solid var(--border-box);
     padding: 4px 8px;
     font-size: 11px;
@@ -660,13 +660,13 @@
   }
 
   .selector-group select:focus {
-    border-color: var(--color-orange);
+    border-color: var(--color-accent);
   }
 
   .icon-btn {
     background: var(--bg-surface);
     border: 1px solid var(--border-box);
-    color: #a0aec0;
+    color: #d7d7ef;
     border-radius: 3px;
     padding: 4px 6px;
     cursor: pointer;
@@ -676,8 +676,8 @@
   }
 
   .icon-btn:hover:not(:disabled) {
-    color: var(--color-orange-text);
-    border-color: var(--color-orange);
+    color: var(--color-accent-text);
+    border-color: var(--color-accent);
   }
 
   .navbar-center-patch {
@@ -697,7 +697,7 @@
     font-size: 32px;
     font-weight: 700;
     line-height: 36px;
-    color: #f8fafc;
+    color: #f7f7fe;
     letter-spacing: 0.8px;
     white-space: nowrap;
     overflow: hidden;
@@ -716,7 +716,7 @@
     border: 1px solid var(--border-box);
     border-radius: 3px;
     background: var(--bg-surface);
-    color: #a0aec0;
+    color: #d7d7ef;
     font-family: "Chakra Petch", monospace;
     font-size: 11px;
     font-weight: 700;
@@ -731,8 +731,8 @@
   }
 
   .view-switch button.active {
-    border-color: var(--color-orange);
-    color: var(--color-orange-text);
+    border-color: var(--color-accent);
+    color: var(--color-accent-text);
   }
 
   .reset-btn {
@@ -740,7 +740,7 @@
     border: 1px solid var(--border-hover);
     border-radius: 4px;
     background: var(--bg-surface);
-    color: #e2e8f0;
+    color: #dadaf8;
     font-family: "Chakra Petch", monospace;
     font-size: 12px;
     font-weight: 700;
@@ -775,7 +775,7 @@
     border: 1px solid var(--border-hover);
     border-radius: 6px;
     background: var(--bg-panel);
-    color: #cbd5e1;
+    color: #b9b9f3;
     font-size: 13px;
     line-height: 1.5;
     user-select: text;
@@ -793,12 +793,12 @@
   }
 
   .reset-dialog .reset-warning {
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
   }
 
   .reset-dialog summary {
     cursor: pointer;
-    color: #a0aec0;
+    color: #d7d7ef;
   }
 
   .reset-dialog ol {
@@ -807,7 +807,7 @@
   }
 
   .reset-dialog a {
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
   }
 
   .reset-actions {
@@ -822,7 +822,7 @@
     border: 1px solid var(--border-hover);
     border-radius: 4px;
     background: var(--bg-surface);
-    color: #e2e8f0;
+    color: #dadaf8;
     font-family: "Chakra Petch", monospace;
     font-size: 12px;
     font-weight: 700;
@@ -830,9 +830,9 @@
   }
 
   .reset-actions .reset-confirm {
-    border-color: var(--color-orange);
-    background: var(--color-orange);
-    color: #0b0c0e;
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--on-accent);
   }
 
   .reset-actions button:disabled {

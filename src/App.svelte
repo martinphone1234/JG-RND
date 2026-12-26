@@ -117,7 +117,7 @@
     padding: 0;
     border: none;
     background: none;
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
     font: inherit;
     text-decoration: underline;
     cursor: pointer;
@@ -184,7 +184,7 @@
     padding: 0 16px;
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
-    color: #64748b;
+    color: #9292d3;
     user-select: none;
     z-index: 40;
   }
@@ -197,7 +197,7 @@
 
   .status-tag {
     background: var(--bg-surface);
-    color: var(--color-orange);
+    color: var(--color-accent);
     font-weight: 700;
     padding: 1px 6px;
     border-radius: 2px;
@@ -205,13 +205,13 @@
   }
 
   .status-link {
-    color: #64748b;
+    color: #9292d3;
     text-decoration: none;
     transition: color 0.15s ease;
   }
 
   .status-link:hover {
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
     text-decoration: underline;
   }
 
@@ -228,10 +228,10 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    background: #101216;
+    background: #15152d;
     padding: 2px 10px;
     border-radius: 4px;
-    border: 1px solid #1f232b;
+    border: 1px solid #212145;
     height: 21px;
     box-sizing: border-box;
   }
@@ -246,7 +246,7 @@
     font-family: "Chakra Petch", monospace;
     font-size: 9px;
     font-weight: 700;
-    color: #64748b;
+    color: #9292d3;
     line-height: 1;
   }
 
@@ -254,15 +254,15 @@
     width: 6.5px;
     height: 6.5px;
     border-radius: 50%;
-    background: #1e293b;
-    border: 1px solid #334155;
+    background: #252550;
+    border: 1px solid #303058;
     transition: all 0.08s ease;
   }
 
   .led-tx.active {
-    background: var(--color-orange);
-    border-color: var(--color-orange-light);
-    box-shadow: 0 0 6px var(--color-orange-glow);
+    background: var(--color-accent);
+    border-color: var(--color-accent-light);
+    box-shadow: 0 0 6px var(--color-accent-glow);
   }
 
   .led-rx.active {
@@ -276,7 +276,7 @@
     align-items: center;
     gap: 6px;
     padding-left: 8px;
-    border-left: 1px solid #22262d;
+    border-left: 1px solid #222249;
   }
 
   .status-dot {
@@ -297,13 +297,13 @@
     font-family: "JetBrains Mono", monospace;
     font-size: 9.5px;
     font-weight: 600;
-    color: #94a3b8;
+    color: #c9c9e9;
     letter-spacing: 0.5px;
     line-height: 1;
   }
 
   .status-right {
-    color: #475569;
+    color: #9292d3;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -315,9 +315,9 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: rgba(255, 152, 0, 0.15);
-    border: 1px solid #ff9800;
-    color: #ff9800;
+    background: rgba(255, 183, 77, 0.15);
+    border: 1px solid #ffb74d;
+    color: #ffb74d;
     font-family: var(--font-mono);
     font-size: 0.65rem;
     font-weight: 700;
@@ -330,7 +330,7 @@
   }
 
   .status-update-btn:hover {
-    background: #ff9800;
+    background: #ffb74d;
     color: #000;
   }
 
@@ -338,7 +338,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #ff9800;
+    background: #ffb74d;
     animation: pulse 1.5s infinite;
   }
 

@@ -268,7 +268,7 @@
               in boot mode when the power LED is static and the tempo LED is off.
             </li>
             <li>
-              Click the orange <strong>"CONNECT"</strong> button below.
+              Click the <strong>"CONNECT"</strong> button below.
             </li>
             <li>If necessary, grant the browser permission to use WebUSB.</li>
             <li>
@@ -362,7 +362,7 @@
             {#if flasherState.status === "idle" || flasherState.status === "ready" || flasherState.status === "error"}
               <button
                 type="button"
-                class="orange-connect-btn"
+                class="connect-btn"
                 onclick={handleConnectClick}
                 disabled={!isWebUsb || !canFlash}
                 title={canFlash
@@ -374,21 +374,21 @@
                 CONNECT
               </button>
             {:else if flasherState.status === "connecting"}
-              <button type="button" class="orange-connect-btn busy" disabled>
+              <button type="button" class="connect-btn busy" disabled>
                 <span class="spinner"></span> CONNECTING...
               </button>
             {:else if flasherState.status === "connected"}
-              <button type="button" class="orange-connect-btn busy" disabled>
+              <button type="button" class="connect-btn busy" disabled>
                 INITIALIZING...
               </button>
             {:else if flasherState.status === "erasing" || flasherState.status === "flashing" || flasherState.status === "manifesting"}
-              <button type="button" class="orange-connect-btn busy" disabled>
+              <button type="button" class="connect-btn busy" disabled>
                 <span class="spinner"></span> FLASHING...
               </button>
             {:else if flasherState.status === "complete"}
               <button
                 type="button"
-                class="orange-connect-btn complete-btn"
+                class="connect-btn complete-btn"
                 onclick={closeModal}
               >
                 CLOSE UPDATER
@@ -407,7 +407,7 @@
             </div>
           </div>
 
-          <!-- Completion Banner in BLUE -->
+          <!-- Completion banner -->
           {#if flasherState.status === "complete"}
             <div class="update-complete-banner">
               <div class="complete-text">UPDATE COMPLETE</div>
@@ -526,7 +526,7 @@
 
 <style>
   .instructions-panel a {
-    color: #4fb3ea;
+    color: var(--color-accent);
   }
 
   .modal-backdrop {
@@ -543,8 +543,8 @@
   }
 
   .modal-window {
-    background: #15181e;
-    border: 1px solid #2e3440;
+    background: #191936;
+    border: 1px solid #2c2c5e;
     border-radius: 12px;
     box-shadow:
       0 20px 50px rgba(0, 0, 0, 0.8),
@@ -555,7 +555,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    color: #e2e8f0;
+    color: #dadaf8;
     font-family:
       "Space Grotesk",
       -apple-system,
@@ -565,8 +565,8 @@
 
   /* Header */
   .modal-header {
-    background: #1a1e26;
-    border-bottom: 1px solid #2e3440;
+    background: #1d1d3f;
+    border-bottom: 1px solid #2c2c5e;
     padding: 14px 20px;
     display: flex;
     align-items: center;
@@ -585,13 +585,13 @@
     font-size: 1.15rem;
     font-weight: 700;
     letter-spacing: 0.05em;
-    color: #f8fafc;
+    color: #f7f7fe;
   }
 
   .close-btn {
     background: transparent;
     border: none;
-    color: #94a3b8;
+    color: #c9c9e9;
     font-size: 1.75rem;
     line-height: 1;
     cursor: pointer;
@@ -619,8 +619,8 @@
 
   /* Instructions */
   .instructions-panel {
-    background: #111318;
-    border: 1px solid #222730;
+    background: #16162f;
+    border: 1px solid #23234b;
     border-radius: 8px;
     padding: 14px 18px;
   }
@@ -643,16 +643,16 @@
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
-    color: #e2e8f0;
-    background: #1a1e26;
-    border: 1px solid #334155;
+    color: #dadaf8;
+    background: #1d1d3f;
+    border: 1px solid #303058;
     border-radius: 4px;
     padding: 4px 10px;
     cursor: pointer;
   }
 
   .storage-check-btn:hover {
-    border-color: #64748b;
+    border-color: #54549b;
   }
 
   .storage-check-table {
@@ -660,22 +660,22 @@
     border-collapse: collapse;
     font-family: "JetBrains Mono", monospace;
     font-size: 0.75rem;
-    color: #cbd5e1;
+    color: #b9b9f3;
   }
 
   .storage-check-table td {
     padding: 3px 0;
-    border-bottom: 1px solid #1e232c;
+    border-bottom: 1px solid #212145;
   }
 
   .storage-check-table td:last-child {
     text-align: right;
-    color: #e2e8f0;
+    color: #dadaf8;
   }
 
   .storage-check-empty {
     font-size: 0.75rem;
-    color: #64748b;
+    color: #9292d3;
   }
   */
 
@@ -685,29 +685,29 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #94a3b8;
+    color: #c9c9e9;
     margin-bottom: 8px;
   }
 
   .disclaimer {
     margin-bottom: 12px;
     padding: 8px 10px;
-    border-left: 3px solid #ff9800;
-    background: rgba(255, 152, 0, 0.08);
+    border-left: 3px solid #ffb74d;
+    background: rgba(255, 183, 77, 0.08);
     font-size: 0.78rem;
     line-height: 1.5;
-    color: #cbd5e1;
+    color: #b9b9f3;
   }
 
   .disclaimer strong {
-    color: #ff9800;
+    color: #ffb74d;
   }
 
   .disclaimer-link {
     padding: 0;
     border: none;
     background: none;
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
     font: inherit;
     text-decoration: underline;
     cursor: pointer;
@@ -718,7 +718,7 @@
     align-items: flex-start;
     gap: 8px;
     margin: 12px 0;
-    color: #e2e8f0;
+    color: #dadaf8;
     font-size: 12.5px;
     line-height: 1.4;
     cursor: pointer;
@@ -726,7 +726,7 @@
 
   .risk-row input {
     margin: 2px 0 0;
-    accent-color: var(--color-orange);
+    accent-color: var(--color-accent);
   }
 
   .instructions-list {
@@ -734,7 +734,7 @@
     padding-left: 20px;
     font-size: 0.82rem;
     line-height: 1.5;
-    color: #cbd5e1;
+    color: #b9b9f3;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -745,7 +745,7 @@
   }
 
   .instructions-list strong {
-    color: #ff9800;
+    color: #ffb74d;
   }
 
   /* Programming Section */
@@ -757,8 +757,8 @@
 
   /* Target Firmware */
   .firmware-target-box {
-    background: #111419;
-    border: 1px solid #262c37;
+    background: #161630;
+    border: 1px solid #272752;
     border-radius: 6px;
     padding: 10px 14px;
     font-size: 0.8rem;
@@ -770,7 +770,7 @@
   .target-label {
     font-family: "JetBrains Mono", monospace;
     font-size: 0.7rem;
-    color: #64748b;
+    color: #9292d3;
     text-transform: uppercase;
   }
 
@@ -780,7 +780,7 @@
     gap: 8px;
     flex-wrap: wrap;
     font-family: "JetBrains Mono", monospace;
-    color: #e2e8f0;
+    color: #dadaf8;
   }
 
   .default-tag {
@@ -798,9 +798,9 @@
   .custom-file-label {
     margin-left: auto;
     font-size: 0.72rem;
-    color: #94a3b8;
-    background: #1e2430;
-    border: 1px solid #333d4f;
+    color: #c9c9e9;
+    background: #222248;
+    border: 1px solid #2d2d54;
     padding: 2px 8px;
     border-radius: 4px;
     cursor: pointer;
@@ -808,7 +808,7 @@
   }
 
   .custom-file-label:hover {
-    background: #2a3344;
+    background: #2c2c5e;
     color: #ffffff;
   }
 
@@ -817,8 +817,8 @@
   }
 
   .stock-file-label {
-    color: #ff9800;
-    border-color: rgba(255, 152, 0, 0.45);
+    color: #ffb74d;
+    border-color: rgba(255, 183, 77, 0.45);
   }
 
   .stock-file-label + .custom-file-label {
@@ -826,7 +826,7 @@
   }
 
   .target-value a {
-    color: #38bdf8;
+    color: var(--color-accent);
   }
 
   .patch-error {
@@ -863,19 +863,19 @@
     margin-top: 4px;
   }
 
-  .orange-connect-btn {
-    background: linear-gradient(180deg, #ff7a1a 0%, #e65c00 100%);
-    color: #ffffff;
+  .connect-btn {
+    background: var(--color-accent);
+    color: var(--on-accent);
     font-family: "Chakra Petch", sans-serif;
     font-size: 1rem;
     font-weight: 700;
     letter-spacing: 0.08em;
-    border: 1px solid #ff9240;
+    border: 1px solid var(--color-accent-light);
     border-radius: 8px;
     padding: 12px 28px;
     cursor: pointer;
     box-shadow:
-      0 4px 14px rgba(230, 92, 0, 0.4),
+      0 4px 14px rgba(94, 234, 212, 0.4),
       inset 0 1px 0 rgba(255, 255, 255, 0.3);
     transition:
       transform 0.08s ease,
@@ -885,26 +885,26 @@
     gap: 8px;
   }
 
-  .orange-connect-btn:hover:not(:disabled) {
+  .connect-btn:hover:not(:disabled) {
     filter: brightness(1.1);
     transform: translateY(-1px);
   }
 
-  .orange-connect-btn:active:not(:disabled) {
+  .connect-btn:active:not(:disabled) {
     transform: translateY(1px);
     filter: brightness(0.95);
   }
 
-  .orange-connect-btn:disabled {
+  .connect-btn:disabled {
     opacity: 0.7;
     cursor: not-allowed;
     box-shadow: none;
   }
 
-  .orange-connect-btn.complete-btn {
-    background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
-    border-color: #38bdf8;
-    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+  .connect-btn.complete-btn {
+    background: var(--color-accent-light);
+    border-color: var(--color-accent);
+    box-shadow: 0 4px 14px rgba(94, 234, 212, 0.4);
   }
 
   .status-summary {
@@ -916,7 +916,7 @@
   .status-label {
     font-family: "JetBrains Mono", monospace;
     font-size: 0.65rem;
-    color: #64748b;
+    color: #9292d3;
     letter-spacing: 0.05em;
   }
 
@@ -924,11 +924,11 @@
     font-family: "JetBrains Mono", monospace;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #cbd5e1;
+    color: #b9b9f3;
   }
 
   .status-text.status-complete {
-    color: #38bdf8;
+    color: var(--color-accent);
     font-weight: 700;
   }
 
@@ -936,10 +936,10 @@
     color: #f87171;
   }
 
-  /* UPDATE COMPLETE Banner in Blue */
+  /* UPDATE COMPLETE banner */
   .update-complete-banner {
-    background: rgba(14, 165, 233, 0.12);
-    border: 2px solid #0284c7;
+    background: rgba(94, 234, 212, 0.12);
+    border: 2px solid var(--color-accent-dark);
     border-radius: 8px;
     padding: 16px;
     text-align: center;
@@ -955,13 +955,13 @@
     font-size: 1.5rem;
     font-weight: 800;
     letter-spacing: 0.1em;
-    color: #38bdf8;
-    text-shadow: 0 0 15px rgba(56, 189, 248, 0.6);
+    color: var(--color-accent);
+    text-shadow: 0 0 15px rgba(94, 234, 212, 0.6);
   }
 
   .complete-subtext {
     font-size: 0.82rem;
-    color: #bae6fd;
+    color: var(--color-accent-light);
     max-width: 460px;
     line-height: 1.4;
   }
@@ -969,17 +969,17 @@
   @keyframes pulseGlow {
     0%,
     100% {
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
+      box-shadow: 0 0 10px rgba(94, 234, 212, 0.2);
     }
     50% {
-      box-shadow: 0 0 22px rgba(56, 189, 248, 0.5);
+      box-shadow: 0 0 22px rgba(94, 234, 212, 0.5);
     }
   }
 
   /* DFU Details */
   .dfu-details-box {
-    background: #0d0f14;
-    border: 1px solid #1f2530;
+    background: #14142a;
+    border: 1px solid #222249;
     border-radius: 6px;
     padding: 10px 14px;
     font-family: "JetBrains Mono", monospace;
@@ -1002,26 +1002,26 @@
   }
 
   .detail-key {
-    color: #64748b;
+    color: #9292d3;
   }
 
   .detail-val {
-    color: #cbd5e1;
+    color: #b9b9f3;
   }
 
   .detail-val.highlight {
-    color: #38bdf8;
+    color: var(--color-accent);
     word-break: break-all;
   }
 
   .detail-val.muted {
-    color: #475569;
+    color: #9292d3;
   }
 
   /* Dual Progress Bars */
   .progress-container {
-    background: #111419;
-    border: 1px solid #232936;
+    background: #161630;
+    border: 1px solid #252550;
     border-radius: 8px;
     padding: 14px 16px;
     display: flex;
@@ -1043,18 +1043,18 @@
   }
 
   .p-title {
-    color: #94a3b8;
+    color: #c9c9e9;
     font-weight: 600;
   }
 
   .p-val {
-    color: #f1f5f9;
+    color: #eeeefc;
   }
 
   .progress-track {
     height: 10px;
-    background: #090b0e;
-    border: 1px solid #1e2430;
+    background: #101023;
+    border: 1px solid #222248;
     border-radius: 5px;
     overflow: hidden;
   }
@@ -1069,7 +1069,7 @@
   }
 
   .write-fill {
-    background: linear-gradient(90deg, #0284c7, #38bdf8);
+    background: linear-gradient(90deg, var(--color-accent-dark), var(--color-accent));
   }
 
   /* Error Banner */
@@ -1096,7 +1096,7 @@
   .terminal-toggle-btn {
     background: transparent;
     border: none;
-    color: #64748b;
+    color: #9292d3;
     font-family: "JetBrains Mono", monospace;
     font-size: 0.72rem;
     cursor: pointer;
@@ -1104,12 +1104,12 @@
   }
 
   .terminal-toggle-btn:hover {
-    color: #94a3b8;
+    color: #c9c9e9;
   }
 
   .terminal-log {
-    background: #090b0e;
-    border: 1px solid #1a202c;
+    background: #101023;
+    border: 1px solid #1f1f43;
     border-radius: 6px;
     padding: 10px;
     max-height: 120px;
@@ -1122,12 +1122,12 @@
   }
 
   .log-line {
-    color: #94a3b8;
+    color: #c9c9e9;
     line-height: 1.3;
   }
 
   .log-line.muted {
-    color: #475569;
+    color: #9292d3;
   }
 
   /* Spinner */
@@ -1159,8 +1159,8 @@
   }
 
   .firmware-alert-banner.alert-warning {
-    background: rgba(255, 152, 0, 0.12);
-    border: 1px solid rgba(255, 152, 0, 0.4);
+    background: rgba(255, 183, 77, 0.12);
+    border: 1px solid rgba(255, 183, 77, 0.4);
     color: #ffb74d;
   }
 
@@ -1190,7 +1190,7 @@
   }
 
   .alert-desc {
-    color: #cbd5e1;
+    color: #b9b9f3;
     font-size: 0.8rem;
   }
 

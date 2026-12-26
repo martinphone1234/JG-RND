@@ -147,7 +147,7 @@ export function applyReportedReverb(values: ReverbValues, altered?: AlteredContr
 // Active patch baseline for tracking default vs modified states
 export const activePatchBaseline = writable<ActivePatchBaseline | null>(null);
 
-// Rerolled state & count per track (CH 1-4, indices 0-3) for deterministic PRNG tracking & glowing blue reroll symbol
+// Rerolled state & count per track (CH 1-4, indices 0-3) for deterministic PRNG tracking & glowing reroll symbol
 export const rerolledTracksStore = writable<number[]>([0, 0, 0, 0]);
 
 export function markTrackRerolled(trackIndex: number) {
@@ -185,7 +185,7 @@ export function clearRerolledTracks() {
 
 /**
  * Sets the active patch baseline figures (BPM, Root, Octave, Scale, Track Engines)
- * to allow highlighting modified controls in blue (#38bdf8).
+ * to allow highlighting modified controls in amber (--color-changed).
  */
 export function setPatchBaseline(patch: PatchRecord) {
   // A trusted baseline only exists once the hardware 0x21 dump (or a reset) has recorded it
@@ -198,7 +198,7 @@ export function setPatchBaseline(patch: PatchRecord) {
     if (patch.globalSettings) {
       g = { ...patch.globalSettings };
       // If patch has altered overrides, ensure baseline reflects unedited defaults
-      // so altered controls highlight in blue immediately upon load
+      // so altered controls are highlighted immediately upon load
       if (patch.altered) {
         if (patch.altered.octave !== undefined && g.octave === patch.altered.octave) {
           g.octave = patch.altered.octave === 4 ? 3 : 4;
@@ -221,7 +221,7 @@ export function setPatchBaseline(patch: PatchRecord) {
   // Baseline engines:
   // 1. If patch.originalTracks exists and has valid engine strings, use them.
   // 2. Otherwise, use patch.tracks, but for any track recorded in patch.altered.engines,
-  //    derive a baseline distinct from the altered engine so the blue altered state is preserved.
+  //    derive a baseline distinct from the altered engine so the altered state is preserved.
   const baseEngines: string[] = ['', '', '', ''];
   const sourceTracks = patch.originalTracks && patch.originalTracks.length > 0 ? patch.originalTracks : patch.tracks;
 

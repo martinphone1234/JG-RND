@@ -118,7 +118,7 @@ export function hasAlteredControls(altered?: AlteredControls): boolean {
 
 /**
  * Whether the Librarian should flag a patch with the ALTERED CONTROLS icon.
- * Master volume is still saved, exported and shown blue, but on its own it does not flag the patch.
+ * Master volume is still saved, exported and shown as changed, but on its own it does not flag the patch.
  */
 export function shouldFlagAlteredControls(altered?: AlteredControls): boolean {
   if (!altered) return false;
@@ -221,7 +221,7 @@ export interface PatchRecord {
   originalGlobalSettings?: GlobalSettings;
   originalTracks?: TrackConfig[];
   proceduralLevels?: import('./midi/procedural').ProceduralPatchLevels;
-  altered?: AlteredControls; // Saved blue/modified controls
+  altered?: AlteredControls; // Saved modified controls
   fromRnd?: boolean; // Saved with the RND's own button and not yet moved to the main library
   rndId?: string;    // Id the RND gave it, so it is never imported twice
   // Tempo and synths of a pattern saved on the RND. Whether they differ from the seed's own is only known once it loads.

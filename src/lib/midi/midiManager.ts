@@ -891,7 +891,7 @@ class MidiManager {
           selectedPatchId.set(existing.id);
 
           if (isResetSession) {
-            // User requested GET + RESET SEED: reset all BLUE controls to their randomised procedural state!
+            // User requested GET + RESET SEED: reset all changed controls to their randomised procedural state!
             // CRUCIAL: Do NOT call applyAlteredControls(existing.altered)!
             this.resetPatchRecordToRandomizedBaseline(existing, parsed.seed, procedural);
           } else {
@@ -1233,7 +1233,7 @@ class MidiManager {
   }
 
   /**
-   * Resets all BLUE / modified controls to their pristine randomized seed state.
+   * Resets all modified controls to their pristine randomized seed state.
    * Restores:
    *  - Mixer levels, master volume and master reverb to 64
    *  - Reverb controls to the seed's own values
@@ -1298,7 +1298,7 @@ class MidiManager {
     });
     activeTracks.set(cleanTracks);
 
-    // 5. Update activePatchBaseline so that all controls on screen return to non-blue state
+    // 5. Update activePatchBaseline so that all controls on screen show as unchanged
     activePatchBaseline.set({
       patchId: targetPatch?.id ?? null,
       seed: targetSeed,
@@ -1332,7 +1332,7 @@ class MidiManager {
    * Queries the synth hardware for its currently active seed and patch state without generating a new seed.
    * Sends Trigger / Dump SysEx (0x18: F0 6F 62 78 18 F7).
    * When the active seed is received from the RND, it is immediately re-sent back to reset the hardware patch,
-   * and all BLUE controls in the web editor are reset to their randomised state.
+   * and all changed controls in the web editor are reset to their randomised state.
    */
   public async getAndResetSeed(): Promise<void> {
     await this.stopPlayer();

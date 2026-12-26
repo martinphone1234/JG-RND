@@ -14,7 +14,8 @@
      Easily adjust the overall tint, saturation, and brightness across all boxes!
      
      TINT HUE (0 - 360):
-       220 = Cool Industrial Slate / Steel (Default)
+       240 = Midnight Indigo (Default)
+       220 = Cool Industrial Slate / Steel
        200 = Deep Sea / Cyan Slate
        260 = Cyberpunk Indigo / Deep Violet
        35  = Warm Vintage Console / Amber Charcoal
@@ -23,17 +24,17 @@
        
      TINT SATURATION (0% - 100%):
        0%  = Pure Neutral Achromatic Monochrome Grey
-       14% = Subtle Industrial Grey Tint (Default)
-       30%+ = More pronounced atmospheric tint
+       14% = Subtle Industrial Grey Tint
+       36% = Midnight Indigo (Default)
        
      TINT BRIGHTNESS SHIFT (-15% to +20%):
-       0%  = Balanced Dark Industrial (Default)
        -4% = Deep OLED Black
-       +5% = Softer Elevated Studio Grey
+       0%  = Balanced Dark Industrial
+       +7% = Midnight Indigo (Default)
      ========================================================================= */
-  --backdrop-hue: 200;
-  --backdrop-sat: 10%;
-  --backdrop-brightness: 5%;
+  --backdrop-hue: 240;
+  --backdrop-sat: 36%;
+  --backdrop-brightness: 7%;
 
   /* --- COMPUTED BACKDROP & BOX PALETTE --- */
   /* Base App & Page Workbench backdrop */
@@ -56,8 +57,8 @@
   --border-hover: hsl(var(--backdrop-hue), var(--backdrop-sat), calc(24% + var(--backdrop-brightness)));
 
   /* =========================================================================
-     2. ACCENT COLOR (ORANGE) HUE, SATURATION & BRIGHTNESS CONTROLS
-     Easily adjust the hue, saturation, and brightness across ALL orange elements:
+     2. ACCENT COLOR HUE, SATURATION & BRIGHTNESS CONTROLS
+     Easily adjust the hue, saturation, and brightness across ALL accent elements:
      - INF / LATCH buttons (borders, text, hover)
      - Key Root, Octave, and Musical Scale dropdowns (borders, text)
      - MUTE & SOLO buttons (borders, text, hover)
@@ -67,7 +68,8 @@
      - Knob indicator arcs and master box accents
      
      ACCENT HUE (0 - 360):
-       18  = Vibrant RND Industrial Neon Orange (Default)
+       171 = Midnight Mint (Default)
+       18  = RND Orange
        38  = Warm Amber / Golden Yellow
        0   = Fire Red
        140 = Cyberpunk Neon Green
@@ -75,17 +77,18 @@
        280 = Neon Purple
        
      ACCENT SATURATION (0% - 100%):
-       100% = Maximum Punch / Neon Intensity (Default)
+       100% = Maximum Punch / Neon Intensity
+       77%  = Midnight Mint (Default)
        70%  = Subtle / Pastel
        
      ACCENT BRIGHTNESS (0% - 100%):
-       56% = Pure Neon (Default)
-       65% = Lighter / Pastel
+       64% = Midnight Mint (Default)
+       56% = Pure Neon
        45% = Deeper / Richer
      ========================================================================= */
-  --accent-hue: 18;
-  --accent-sat: 70%;
-  --accent-brightness: 50%;
+  --accent-hue: 171;
+  --accent-sat: 77%;
+  --accent-brightness: 64%;
 
   /* =========================================================================
      3. TEXT ACCENT TRIM CONTROLS (Hue, Saturation & Brightness Trim)
@@ -98,20 +101,20 @@
        --accent-text-bright-trim: 0%;   (-30% to +30% brightness shift, e.g. +8% for brighter crisp text)
      ========================================================================= */
   --accent-text-hue-trim: 0;
-  --accent-text-sat-trim: -20%;
-  --accent-text-bright-trim: 20%;
+  --accent-text-sat-trim: 0%;
+  --accent-text-bright-trim: 6%;
 
   /* --- COMPUTED ACCENT (BORDERS, SURROUNDS, FILLS & GLOWS) --- */
-  --color-orange: hsl(var(--accent-hue), var(--accent-sat), var(--accent-brightness));
-  --color-orange-light: hsl(var(--accent-hue), var(--accent-sat), calc(var(--accent-brightness) + 8%));
-  --color-orange-dark: hsl(var(--accent-hue), var(--accent-sat), calc(var(--accent-brightness) - 12%));
-  --color-orange-glow: hsla(var(--accent-hue), var(--accent-sat), var(--accent-brightness), 0.4);
+  --color-accent: hsl(var(--accent-hue), var(--accent-sat), var(--accent-brightness));
+  --color-accent-light: hsl(var(--accent-hue), var(--accent-sat), calc(var(--accent-brightness) + 8%));
+  --color-accent-dark: hsl(var(--accent-hue), var(--accent-sat), calc(var(--accent-brightness) - 12%));
+  --color-accent-glow: hsla(var(--accent-hue), var(--accent-sat), var(--accent-brightness), 0.4);
 
   /* --- COMPUTED TEXT ACCENT (WITH TRIM CONTROLS APPLIED) --- */
-  --color-orange-text: hsl(calc(var(--accent-hue) + var(--accent-text-hue-trim)),
+  --color-accent-text: hsl(calc(var(--accent-hue) + var(--accent-text-hue-trim)),
       calc(var(--accent-sat) + var(--accent-text-sat-trim)),
       calc(var(--accent-brightness) + var(--accent-text-bright-trim)));
-  --color-orange-text-light: hsl(calc(var(--accent-hue) + var(--accent-text-hue-trim)),
+  --color-accent-text-light: hsl(calc(var(--accent-hue) + var(--accent-text-hue-trim)),
       calc(var(--accent-sat) + var(--accent-text-sat-trim)),
       calc(var(--accent-brightness) + var(--accent-text-bright-trim) + 8%));
 
@@ -163,7 +166,17 @@
   /* Backward-compatible aliases */
   --bg-primary: var(--bg-app);
 
-  --color-text-main: #f1f5f9;
+  --color-text-main: #eeeeff;
+  --color-text-soft: #c3c3ea; /* labels */
+  --color-text-dim: #a3a3d1; /* small print */
+  --on-accent: #0b1f24; /* text on a mint or amber fill */
+
+  /* A control that differs from the patch as generated, and other active states */
+  --color-changed: #ffb85c;
+  --color-changed-light: #ffd9a3;
+  --color-changed-dark: #e8973a;
+  /* Patterns that came from the RND */
+  --color-rnd: #c4b5fd;
 
   --font-mono: 'JetBrains Mono', monospace;
   --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
@@ -197,17 +210,17 @@ body,
 }
 
 ::-webkit-scrollbar-track {
-  background: #0f1115;
+  background: #14142c;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #252b36;
+  background: #262651;
   border-radius: 3px;
-  border: 1px solid #161920;
+  border: 1px solid #1a1a38;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-orange);
+  background: var(--color-accent);
 }
 
 /* Base Form Elements */
@@ -228,7 +241,7 @@ button {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--color-orange);
+  outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 

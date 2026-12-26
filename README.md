@@ -27,6 +27,7 @@ patches and a choice of which pattern types to generate. All of that is still he
 | **Synth player** | Stop the pattern and play the RND's eight synths yourself, with the mouse, computer keys or a MIDI keyboard. |
 | **Edit the synths** | Change the oscillators, filters, envelopes and LFOs of every synth, not only the ones the RND picked for you. |
 | **Stay in key** | Play chromatically, or lock the keys to any root note and one of 20 scales. |
+| **Knobs you can read** | Each value is written large inside its knob, with a pointer and a mark at the original position. Anything you changed turns amber. |
 | **Presets** | Save your own synth sounds, and put them on a track of the playing pattern. |
 | **Original means original** | A patch plays exactly as it was generated unless you saved changes to it. Forgotten tweaks no longer creep in. |
 | **More reliable recall** | A synth you changed on a track is always restored, with its own settings. A solo left on can no longer silence the next patch. |

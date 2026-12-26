@@ -851,7 +851,7 @@
                   />
                   <div class="actions-group">
                     {#if shouldFlagAlteredControls(patch.altered)}
-                      <!-- Non-flashing blue icon directly to the left of the save button -->
+                      <!-- Non-flashing icon directly to the left of the save button -->
                       <button
                         type="button"
                         class="row-btn altered-btn"
@@ -918,7 +918,7 @@
   <div class="librarian-header">
     <div class="title-row">
       <div class="header-left">
-        <Icon name="disk" size={16} color="var(--color-orange-text)" />
+        <Icon name="disk" size={16} color="var(--color-accent-text)" />
         <h2 class="panel-title">PATCH LIBRARIAN</h2>
       </div>
       <div class="patch-count-badge">
@@ -932,7 +932,7 @@
 
     <!-- Search Input -->
     <div class="search-box">
-      <Icon name="search" size={13} color="#64748B" />
+      <Icon name="search" size={13} color="#54549b" />
       <input
         type="text"
         placeholder="Search name, tag, SysEx hex, or seed..."
@@ -1071,7 +1071,7 @@
     {#if filteredPatches.length === 0}
       <div class="empty-state">
         <div class="empty-icon-ring">
-          <Icon name="pulse" size={28} color="var(--color-orange-text)" />
+          <Icon name="pulse" size={28} color="var(--color-accent-text)" />
         </div>
         <h4>NO PATCHES IN LIBRARY</h4>
         <p>
@@ -1146,7 +1146,7 @@
     >
       <div class="modal-header">
         <div class="modal-title-group">
-          <Icon name="upload" size={15} color="var(--color-orange-text)" />
+          <Icon name="upload" size={15} color="var(--color-accent-text)" />
           <h3 id="import-modal-title" class="modal-title">
             Import Patches // SELECT MODE
           </h3>
@@ -1226,7 +1226,7 @@
     >
       <div class="modal-header">
         <div class="modal-title-group">
-          <Icon name="sliders" size={15} color="#38bdf8" />
+          <Icon name="sliders" size={15} color="var(--color-changed)" />
           <h3 id="altered-modal-title" class="modal-title">
             ALTERED CONTROLS // {activeAlteredModalPatch.name}
           </h3>
@@ -1297,7 +1297,7 @@
     >
       <div class="modal-header">
         <div class="modal-title-group">
-          <Icon name="tag" size={15} color="var(--color-orange-text)" />
+          <Icon name="tag" size={15} color="var(--color-accent-text)" />
           <h3 id="tag-modal-title" class="modal-title">
             TAGS // {tagModalPatch.name}
           </h3>
@@ -1408,7 +1408,7 @@
     font-size: 14px;
     font-weight: 800;
     letter-spacing: 1.5px;
-    color: #f8fafc;
+    color: #f7f7fe;
   }
 
   .patch-count-badge {
@@ -1421,11 +1421,11 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    color: #94a3b8;
+    color: #c9c9e9;
   }
 
   .count-divider {
-    color: #334155;
+    color: #9292d3;
   }
 
   .saved-count {
@@ -1444,34 +1444,34 @@
   }
 
   .search-box:focus-within {
-    border-color: var(--color-orange);
+    border-color: var(--color-accent);
   }
 
   .search-input {
     background: transparent;
     border: none;
     outline: none;
-    color: #e2e8f0;
+    color: #dadaf8;
     font-family: "JetBrains Mono", monospace;
     font-size: 11px;
     width: 100%;
   }
 
   .search-input::placeholder {
-    color: #475569;
+    color: #9292d3;
   }
 
   .clear-search {
     background: transparent;
     border: none;
-    color: #64748b;
+    color: #9292d3;
     cursor: pointer;
     font-size: 14px;
     padding: 0 2px;
   }
 
   .clear-search:hover {
-    color: #e2e8f0;
+    color: #dadaf8;
   }
 
   /* Manual Seed Hex Editor (5 Evenly Spaced Boxes) */
@@ -1505,18 +1505,18 @@
     font-family: "Chakra Petch", monospace;
     font-size: 9.5px;
     font-weight: 700;
-    color: #94a3b8;
+    color: #c9c9e9;
     letter-spacing: 0.8px;
   }
 
   .seed-editor-header:hover .seed-header-title,
   .seed-editor-header:focus-visible .seed-header-title {
-    color: var(--color-orange);
+    color: var(--color-accent);
   }
 
   .seed-chevron {
     display: inline-block;
-    color: var(--color-orange);
+    color: var(--color-accent);
     font-size: 10px;
     transition: transform 0.2s ease;
   }
@@ -1529,7 +1529,7 @@
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
     font-weight: 700;
-    color: var(--color-orange);
+    color: var(--color-accent);
     letter-spacing: 1px;
   }
 
@@ -1565,9 +1565,9 @@
 
   .seed-header-sub {
     font-family: "JetBrains Mono", monospace;
-    font-size: 8px;
+    font-size: 9.5px;
     font-weight: 600;
-    color: #64748b;
+    color: #9292d3;
     letter-spacing: 0.4px;
   }
 
@@ -1587,9 +1587,9 @@
 
   .seed-byte-num {
     font-family: "JetBrains Mono", monospace;
-    font-size: 8px;
+    font-size: 9.5px;
     font-weight: 700;
-    color: #64748b;
+    color: #9292d3;
     letter-spacing: 0.5px;
   }
 
@@ -1599,7 +1599,7 @@
     background: var(--bg-surface);
     border: 1.5px solid var(--border-box);
     border-radius: 4px;
-    color: var(--color-orange);
+    color: var(--color-accent);
     font-family: "Chakra Petch", "JetBrains Mono", monospace;
     font-size: 38px;
     font-weight: 800;
@@ -1609,14 +1609,14 @@
     outline: none;
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
     transition: all 0.12s ease;
-    caret-color: var(--color-orange);
+    caret-color: var(--color-accent);
   }
 
   .seed-byte-input:focus {
-    border-color: var(--color-orange);
+    border-color: var(--color-accent);
     background: var(--bg-surface-hover);
     box-shadow:
-      0 0 12px var(--color-orange-glow),
+      0 0 12px var(--color-accent-glow),
       inset 0 2px 4px rgba(0, 0, 0, 0.4);
   }
 
@@ -1648,9 +1648,9 @@
 
   .seed-telem-label {
     font-family: "Chakra Petch", monospace;
-    font-size: 8.5px;
+    font-size: 9.5px;
     font-weight: 700;
-    color: #64748b;
+    color: #9292d3;
     letter-spacing: 0.6px;
     white-space: nowrap;
     flex-shrink: 0;
@@ -1659,18 +1659,18 @@
   .seed-telem-val {
     font-family: "JetBrains Mono", monospace;
     font-size: 9.5px;
-    color: #cbd5e1;
+    color: #b9b9f3;
     white-space: nowrap;
     flex-shrink: 0;
   }
 
   .seed-telem-val.seed-val {
-    color: #94a3b8;
+    color: #c9c9e9;
     font-weight: 700;
   }
 
   .seed-telem-val.hex-val {
-    color: #cbd5e1;
+    color: #b9b9f3;
     font-size: 9px;
     /* Selectable for copying (the librarian panel is otherwise user-select: none) */
     user-select: text;
@@ -1678,8 +1678,8 @@
   }
 
   .seed-telem-val.hex-val::selection {
-    background: var(--color-orange);
-    color: #0b0d10;
+    background: var(--color-accent);
+    color: var(--on-accent);
   }
 
   /* Table Container */
@@ -1700,7 +1700,7 @@
     position: sticky;
     top: 0;
     background: var(--bg-surface);
-    color: #64748b;
+    color: #9292d3;
     font-family: "Chakra Petch", monospace;
     font-size: 9.5px;
     font-weight: 700;
@@ -1756,11 +1756,11 @@
   }
 
   .patch-row.drop-above {
-    box-shadow: inset 0 2px 0 var(--color-orange);
+    box-shadow: inset 0 2px 0 var(--color-accent);
   }
 
   .patch-row.drop-below {
-    box-shadow: inset 0 -2px 0 var(--color-orange);
+    box-shadow: inset 0 -2px 0 var(--color-accent);
   }
 
   .patch-row.selected {
@@ -1770,28 +1770,28 @@
       var(--accent-brightness),
       0.12
     );
-    border-left: 3px solid var(--color-orange);
+    border-left: 3px solid var(--color-accent);
   }
 
   .sysex-code {
     display: block;
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
-    color: #94a3b8;
+    color: #c9c9e9;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .patch-row.selected .sysex-code {
-    color: var(--color-orange);
+    color: var(--color-accent);
     font-weight: 700;
   }
 
   .name-input {
     background: transparent;
     border: 1px solid transparent;
-    color: #e2e8f0;
+    color: #dadaf8;
     font-family: "Space Grotesk", system-ui, sans-serif;
     font-size: 11px;
     font-weight: 500;
@@ -1812,8 +1812,8 @@
   }
 
   .name-input:focus {
-    background: #0d0e12;
-    border-color: var(--color-orange);
+    background: #131328;
+    border-color: var(--color-accent);
   }
 
   .actions-group {
@@ -1825,9 +1825,9 @@
   }
 
   .row-btn {
-    background: #181b22;
-    border: 1px solid #272c37;
-    color: #94a3b8;
+    background: #1c1c3b;
+    border: 1px solid #272753;
+    color: #c9c9e9;
     padding: 4px 6px;
     border-radius: 3px;
     cursor: pointer;
@@ -1838,36 +1838,36 @@
   }
 
   .row-btn:hover {
-    border-color: #64748b;
-    color: #f8fafc;
+    border-color: #54549b;
+    color: #f7f7fe;
   }
 
   .altered-btn {
-    color: #38bdf8;
-    border-color: rgba(56, 189, 248, 0.45);
-    background: rgba(56, 189, 248, 0.08);
+    color: var(--color-changed);
+    border-color: rgba(255, 184, 92, 0.45);
+    background: rgba(255, 184, 92, 0.08);
   }
 
   .altered-btn:hover {
-    color: #ffffff;
-    border-color: #38bdf8;
-    background: #0284c7;
-    box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+    color: var(--on-accent);
+    border-color: var(--color-changed);
+    background: var(--color-changed-dark);
+    box-shadow: 0 0 8px rgba(255, 184, 92, 0.4);
   }
 
   .tag-btn {
-    color: #64748b;
+    color: #9292d3;
   }
 
   .tag-btn.has-tags {
-    color: var(--color-orange);
-    border-color: rgba(255, 152, 0, 0.45);
-    background: rgba(255, 152, 0, 0.08);
+    color: var(--color-accent);
+    border-color: rgba(94, 234, 212, 0.45);
+    background: rgba(94, 234, 212, 0.08);
   }
 
   .tag-btn:hover {
-    color: #f8fafc;
-    border-color: var(--color-orange);
+    color: #f7f7fe;
+    border-color: var(--color-accent);
   }
 
   /* Tag overlay */
@@ -1887,7 +1887,7 @@
   }
 
   .tag-editor:focus-within {
-    border-color: var(--color-orange);
+    border-color: var(--color-accent);
   }
 
   .tag-chip {
@@ -1896,9 +1896,9 @@
     gap: 4px;
     padding: 2px 4px 2px 8px;
     border-radius: 10px;
-    background: rgba(255, 152, 0, 0.12);
-    border: 1px solid rgba(255, 152, 0, 0.45);
-    color: var(--color-orange);
+    background: rgba(94, 234, 212, 0.12);
+    border: 1px solid rgba(94, 234, 212, 0.45);
+    color: var(--color-accent);
     font-family: "JetBrains Mono", monospace;
     font-size: 11px;
   }
@@ -1914,7 +1914,7 @@
   }
 
   .tag-chip-remove:hover {
-    color: #f8fafc;
+    color: #f7f7fe;
   }
 
   .tag-input {
@@ -1923,7 +1923,7 @@
     background: transparent;
     border: none;
     outline: none;
-    color: #e2e8f0;
+    color: #dadaf8;
     font-family: "Space Grotesk", system-ui, sans-serif;
     font-size: 12px;
     padding: 2px;
@@ -1945,16 +1945,16 @@
     font-family: "Chakra Petch", monospace;
     font-size: 9px;
     font-weight: 700;
-    color: #64748b;
+    color: #9292d3;
     letter-spacing: 0.6px;
     margin-right: 2px;
   }
 
   .tag-suggestion {
-    background: #181b22;
-    border: 1px solid #272c37;
+    background: #1c1c3b;
+    border: 1px solid #272753;
     border-radius: 10px;
-    color: #94a3b8;
+    color: #c9c9e9;
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
     padding: 2px 8px;
@@ -1962,13 +1962,13 @@
   }
 
   .tag-suggestion:hover {
-    color: var(--color-orange);
-    border-color: var(--color-orange);
+    color: var(--color-accent);
+    border-color: var(--color-accent);
   }
 
   .tag-done-btn {
-    color: var(--color-orange);
-    border-color: var(--color-orange);
+    color: var(--color-accent);
+    border-color: var(--color-accent);
   }
 
   .save-btn:not(.is-saved) {
@@ -2013,7 +2013,7 @@
   }
 
   .save-btn.is-saved:hover {
-    color: #ffffff;
+    color: var(--on-accent);
     border-color: #00e676;
     background: #00e676;
   }
@@ -2031,7 +2031,7 @@
     justify-content: center;
     text-align: center;
     padding: 40px 20px;
-    color: #64748b;
+    color: #9292d3;
     gap: 12px;
   }
 
@@ -2039,8 +2039,8 @@
     width: 54px;
     height: 54px;
     border-radius: 50%;
-    background: #171920;
-    border: 1px solid #232833;
+    background: #1b1b38;
+    border: 1px solid #24244e;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2050,7 +2050,7 @@
     margin: 0;
     font-family: "Chakra Petch", monospace;
     font-size: 13px;
-    color: #94a3b8;
+    color: #c9c9e9;
     letter-spacing: 1px;
   }
 
@@ -2075,7 +2075,7 @@
     min-width: 0;
     background: var(--bg-surface);
     border: 1px solid var(--border-box);
-    color: #e2e8f0;
+    color: #dadaf8;
     padding: 6px 6px;
     border-radius: 4px;
     font-family: "Chakra Petch", monospace;
@@ -2095,27 +2095,27 @@
   .csv-btn:hover:not(:disabled) {
     background: #ffffff;
     border-color: #ffffff;
-    color: #0b0d10;
+    color: var(--on-accent);
   }
 
   .get-reset-seed-btn {
-    border-color: var(--color-orange);
-    color: #0b0d10;
-    background: var(--color-orange);
+    border-color: var(--color-accent);
+    color: var(--on-accent);
+    background: var(--color-accent);
     box-shadow: none;
   }
 
   .get-reset-seed-btn:hover:not(:disabled) {
     background: #ffffff;
     border-color: #ffffff;
-    color: #0b0d10;
+    color: var(--on-accent);
     box-shadow: none;
   }
 
   .get-reset-seed-btn:active:not(:disabled) {
-    background: #e2e8f0;
-    border-color: #e2e8f0;
-    color: #0b0d10;
+    background: #dadaf8;
+    border-color: #dadaf8;
+    color: var(--on-accent);
     transform: translateY(1px);
   }
 
@@ -2157,14 +2157,14 @@
   .modal-card {
     position: relative;
     z-index: 1;
-    background: #11141b;
-    border: 1px solid #28303f;
+    background: #171731;
+    border: 1px solid #2a2a59;
     border-radius: 6px;
     width: 440px;
     max-width: 90vw;
     box-shadow:
       0 16px 40px rgba(0, 0, 0, 0.7),
-      0 0 0 1px rgba(255, 95, 31, 0.15);
+      0 0 0 1px rgba(94, 234, 212, 0.15);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -2196,8 +2196,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 12px 16px;
-    background: #141822;
-    border-bottom: 1px solid #202735;
+    background: #1a1a38;
+    border-bottom: 1px solid #24244d;
   }
 
   .modal-title-group {
@@ -2212,13 +2212,13 @@
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.8px;
-    color: #f1f5f9;
+    color: #eeeefc;
   }
 
   .modal-close-btn {
     background: transparent;
     border: none;
-    color: #64748b;
+    color: #9292d3;
     font-size: 18px;
     line-height: 1;
     cursor: pointer;
@@ -2228,7 +2228,7 @@
   }
 
   .modal-close-btn:hover {
-    color: #f1f5f9;
+    color: #eeeefc;
     background: rgba(255, 255, 255, 0.08);
   }
 
@@ -2243,7 +2243,7 @@
     margin: 0;
     font-family: "JetBrains Mono", monospace;
     font-size: 11px;
-    color: #94a3b8;
+    color: #c9c9e9;
     line-height: 1.5;
   }
 
@@ -2259,8 +2259,8 @@
     align-items: center;
     gap: 14px;
     padding: 12px 14px;
-    background: #151922;
-    border: 1.5px solid #252d3c;
+    background: #1b1b38;
+    border: 1.5px solid #282855;
     border-radius: 4px;
     cursor: pointer;
     text-align: left;
@@ -2268,8 +2268,8 @@
   }
 
   .modal-mode-btn:hover {
-    background: #1c222f;
-    border-color: #3b4557;
+    background: #212146;
+    border-color: #33335f;
     transform: translateY(-1px);
   }
 
@@ -2279,8 +2279,8 @@
   }
 
   .modal-mode-btn.replace-mode:hover {
-    border-color: var(--color-orange);
-    box-shadow: 0 0 12px var(--color-orange-glow);
+    border-color: var(--color-accent);
+    box-shadow: 0 0 12px var(--color-accent-glow);
   }
 
   .mode-icon-circle {
@@ -2308,7 +2308,7 @@
       var(--accent-brightness),
       0.12
     );
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
     border: 1px solid
       hsla(var(--accent-hue), var(--accent-sat), var(--accent-brightness), 0.3);
   }
@@ -2324,7 +2324,7 @@
     font-size: 13px;
     font-weight: 800;
     letter-spacing: 0.8px;
-    color: #f1f5f9;
+    color: #eeeefc;
   }
 
   .append-mode .mode-title {
@@ -2332,13 +2332,13 @@
   }
 
   .replace-mode .mode-title {
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
   }
 
   .mode-desc {
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
-    color: #64748b;
+    color: #9292d3;
     line-height: 1.3;
   }
 
@@ -2347,14 +2347,14 @@
     justify-content: flex-end;
     gap: 8px;
     padding: 10px 16px;
-    background: #141822;
-    border-top: 1px solid #202735;
+    background: #1a1a38;
+    border-top: 1px solid #24244d;
   }
 
   .btn-cancel {
     background: transparent;
-    border: 1px solid #28303f;
-    color: #94a3b8;
+    border: 1px solid #2a2a59;
+    color: #c9c9e9;
     padding: 6px 14px;
     border-radius: 3px;
     font-family: "Chakra Petch", monospace;
@@ -2366,17 +2366,17 @@
   }
 
   .btn-cancel:hover {
-    color: #f1f5f9;
-    border-color: #475569;
+    color: #eeeefc;
+    border-color: #3e3e72;
     background: rgba(255, 255, 255, 0.04);
   }
 
   .altered-modal-card {
     max-width: 500px;
-    border-color: rgba(56, 189, 248, 0.3);
+    border-color: rgba(255, 184, 92, 0.3);
     box-shadow:
       0 16px 36px rgba(0, 0, 0, 0.8),
-      0 0 16px rgba(56, 189, 248, 0.15);
+      0 0 16px rgba(255, 184, 92, 0.15);
   }
 
   .altered-modal-body {
@@ -2394,44 +2394,44 @@
 
   .altered-table th {
     text-align: left;
-    color: #64748b;
+    color: #9292d3;
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.06em;
     padding: 6px 8px;
-    border-bottom: 1px solid #202735;
+    border-bottom: 1px solid #24244d;
     text-transform: uppercase;
     font-family: "Chakra Petch", monospace;
   }
 
   .altered-table td {
     padding: 7px 8px;
-    border-bottom: 1px solid #181d27;
+    border-bottom: 1px solid #1d1d3e;
   }
 
   .altered-cat {
     font-weight: 700;
-    color: #38bdf8;
+    color: var(--color-changed);
     font-family: "Chakra Petch", monospace;
     font-size: 11px;
     white-space: nowrap;
   }
 
   .altered-param {
-    color: #cbd5e1;
+    color: #b9b9f3;
     font-weight: 500;
   }
 
   .altered-val {
     font-family: "JetBrains Mono", monospace;
-    color: #f8fafc;
+    color: #f7f7fe;
     font-weight: 600;
   }
 
   .no-altered-state {
     padding: 24px 0;
     text-align: center;
-    color: #64748b;
+    color: #9292d3;
     font-size: 12px;
   }
 
@@ -2446,19 +2446,19 @@
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 1px;
-    color: #a0aec0;
+    color: #d7d7ef;
   }
 
   .rnd-section .section-title {
-    color: #5eead4;
+    color: var(--color-rnd);
   }
 
   .section-count {
     margin-left: 6px;
     padding: 1px 6px;
     border-radius: 8px;
-    background: #5eead4;
-    color: #0b0c0e;
+    background: var(--color-rnd);
+    color: var(--on-accent);
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
     font-weight: 700;
@@ -2467,23 +2467,23 @@
   .section-hint {
     margin-left: 8px;
     font-size: 10.5px;
-    color: #94a3b8;
+    color: #c9c9e9;
   }
 
   .patch-row.from-rnd td:first-child {
-    box-shadow: inset 3px 0 0 #5eead4;
+    box-shadow: inset 3px 0 0 var(--color-rnd);
   }
 
   .patch-row.from-rnd .sysex-code {
-    color: #5eead4;
+    color: var(--color-rnd);
   }
 
   .keep-btn {
-    color: #5eead4;
+    color: var(--color-rnd);
   }
 
   .keep-btn:hover {
-    border-color: #5eead4;
+    border-color: var(--color-rnd);
   }
 
   .rnd-notice {
@@ -2493,15 +2493,15 @@
     gap: 10px;
     margin: 8px 18px;
     padding: 7px 10px;
-    border: 1px solid #5eead4;
+    border: 1px solid var(--color-rnd);
     border-radius: 4px;
     background: var(--bg-sub-box);
     font-size: 12px;
-    color: #e2e8f0;
+    color: #dadaf8;
   }
 
   .rnd-notice.error {
-    border-color: var(--color-orange);
+    border-color: var(--color-accent);
   }
 
   .rnd-notice button {

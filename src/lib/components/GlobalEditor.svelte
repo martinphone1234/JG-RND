@@ -352,13 +352,13 @@
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 1px;
-    color: #f1f5f9;
+    color: #eeeefc;
   }
 
   .cmd-tag {
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
-    color: #64748b;
+    color: #9292d3;
     background: var(--bg-sub-box);
     padding: 2px 6px;
     border-radius: 2px;
@@ -376,7 +376,7 @@
   .staged-badge {
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
     letter-spacing: 0.5px;
     font-weight: 600;
   }
@@ -418,7 +418,7 @@
     font-family: "Chakra Petch", monospace;
     font-size: 10.5px;
     font-weight: 700;
-    color: #94a3b8;
+    color: #c9c9e9;
     margin-bottom: 8px;
     letter-spacing: 0.5px;
   }
@@ -431,9 +431,9 @@
 
   .cc-tag {
     font-family: "JetBrains Mono", monospace;
-    font-size: 8px;
+    font-size: 9.5px;
     font-weight: 700;
-    color: #64748b;
+    color: #9292d3;
     background: var(--bg-sub-box);
     padding: 0 4px;
     border-radius: 2px;
@@ -444,7 +444,7 @@
   .value-badge {
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
-    color: var(--color-orange);
+    color: var(--color-accent);
     background: var(--bg-surface);
     padding: 1px 5px;
     border-radius: 2px;
@@ -457,7 +457,7 @@
   }
 
   .value-badge.bpm-val {
-    color: var(--color-orange);
+    color: var(--color-accent);
     font-weight: 700;
     cursor: pointer;
     user-select: none;
@@ -492,17 +492,17 @@
   .type-btn.state-off {
     background: var(--bg-surface);
     border: 1px solid var(--border-box);
-    color: #64748b;
+    color: #9292d3;
   }
 
   .type-btn.state-off:hover {
     background: var(--bg-surface-hover);
     border-color: var(--border-hover);
-    color: #94a3b8;
+    color: #c9c9e9;
   }
 
   .type-btn.state-off .type-num {
-    color: #475569;
+    color: #9292d3;
   }
 
   .type-btn.state-off .type-checkbox {
@@ -527,15 +527,15 @@
 
   .type-btn.state-enabled .type-num,
   .type-btn.state-current .type-num {
-    color: #94a3b8;
+    color: #c9c9e9;
     font-weight: 700;
   }
 
   .type-btn.state-enabled .type-checkbox,
   .type-btn.state-current .type-checkbox {
-    background: var(--color-orange);
-    border: 1px solid var(--color-orange-light);
-    color: #ffffff;
+    background: var(--color-accent);
+    border: 1px solid var(--color-accent-light);
+    color: var(--on-accent);
   }
 
   .type-checkbox {
@@ -557,10 +557,10 @@
   .active-badge {
     margin-left: auto;
     font-family: "JetBrains Mono", monospace;
-    font-size: 8px;
+    font-size: 9.5px;
     font-weight: 800;
-    background: var(--color-orange);
-    color: #0b0c10;
+    background: var(--color-accent);
+    color: var(--on-accent);
     padding: 1px 4px;
     border-radius: 2px;
     letter-spacing: 0.5px;
@@ -596,10 +596,10 @@
     width: 16px;
     height: 16px;
     border-radius: 3px;
-    background: var(--color-orange);
-    box-shadow: 0 0 8px var(--color-orange-glow);
+    background: var(--color-accent);
+    box-shadow: 0 0 8px var(--color-accent-glow);
     cursor: pointer;
-    border: 1px solid var(--color-orange-light);
+    border: 1px solid var(--color-accent-light);
     transition:
       background 0.15s ease,
       box-shadow 0.15s ease,
@@ -610,27 +610,27 @@
     width: 16px;
     height: 16px;
     border-radius: 3px;
-    background: var(--color-orange);
-    box-shadow: 0 0 8px var(--color-orange-glow);
+    background: var(--color-accent);
+    box-shadow: 0 0 8px var(--color-accent-glow);
     cursor: pointer;
-    border: 1px solid var(--color-orange-light);
+    border: 1px solid var(--color-accent-light);
     transition:
       background 0.15s ease,
       box-shadow 0.15s ease,
       border-color 0.15s ease;
   }
 
-  /* When BPM is changed from patch default: slider thumb turns electric blue (#38bdf8) */
+  /* When BPM is changed from patch default: slider thumb turns amber */
   .industrial-slider.is-changed::-webkit-slider-thumb {
-    background: #38bdf8;
-    box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
-    border: 1px solid #7dd3fc;
+    background: var(--color-changed);
+    box-shadow: 0 0 8px rgba(255, 184, 92, 0.7);
+    border: 1px solid var(--color-changed-light);
   }
 
   .industrial-slider.is-changed::-moz-range-thumb {
-    background: #38bdf8;
-    box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
-    border: 1px solid #7dd3fc;
+    background: var(--color-changed);
+    box-shadow: 0 0 8px rgba(255, 184, 92, 0.7);
+    border: 1px solid var(--color-changed-light);
   }
 
   .industrial-slider:disabled {
@@ -648,22 +648,22 @@
     display: flex;
     justify-content: space-between;
     font-family: "JetBrains Mono", monospace;
-    font-size: 8px;
-    color: #64748b;
+    font-size: 9.5px;
+    color: #9292d3;
   }
 
   .value-badge.is-changed {
-    color: #38bdf8;
-    background: rgba(56, 189, 248, 0.15);
-    border: 1px solid rgba(56, 189, 248, 0.4);
+    color: var(--color-changed);
+    background: rgba(255, 184, 92, 0.15);
+    border: 1px solid rgba(255, 184, 92, 0.4);
   }
 
   .industrial-select {
     width: 100%;
     background: var(--bg-surface);
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
     font-weight: 700;
-    border: 1px solid var(--color-orange);
+    border: 1px solid var(--color-accent);
     border-radius: 3px;
     padding: 7px 10px;
     font-family: "JetBrains Mono", monospace;
@@ -674,30 +674,30 @@
   }
 
   .industrial-select option {
-    background: #101216;
-    color: var(--color-orange-text);
+    background: #15152d;
+    color: var(--color-accent-text);
   }
 
   .industrial-select:focus {
-    border-color: var(--color-orange);
-    box-shadow: 0 0 6px var(--color-orange-glow);
+    border-color: var(--color-accent);
+    box-shadow: 0 0 6px var(--color-accent-glow);
   }
 
-  /* Blue surround for dropdown boxes when changed from patch default */
+  /* Amber surround for dropdown boxes when changed from patch default */
   .industrial-select.is-changed {
-    border-color: #38bdf8;
-    outline: 1px solid #38bdf8;
+    border-color: var(--color-changed);
+    outline: 1px solid var(--color-changed);
     box-shadow:
-      0 0 8px rgba(56, 189, 248, 0.45),
-      inset 0 0 4px rgba(56, 189, 248, 0.12);
-    background: #101622;
-    color: #38bdf8;
+      0 0 8px rgba(255, 184, 92, 0.45),
+      inset 0 0 4px rgba(255, 184, 92, 0.12);
+    background: #191935;
+    color: var(--color-changed);
   }
 
   .industrial-select.is-changed:focus {
-    border-color: #7dd3fc;
-    outline: 1px solid #7dd3fc;
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    border-color: var(--color-changed-light);
+    outline: 1px solid var(--color-changed-light);
+    box-shadow: 0 0 10px rgba(255, 184, 92, 0.6);
   }
 
   .root-selects-row {

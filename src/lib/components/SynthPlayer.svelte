@@ -468,7 +468,7 @@
     gap: 10px;
     padding: 12px 16px;
     background: var(--bg-workbench);
-    color: #cbd5e1;
+    color: #b9b9f3;
     font-size: 12px;
   }
 
@@ -483,7 +483,7 @@
     margin: 0 0 8px;
     font-family: "Chakra Petch", monospace;
     letter-spacing: 1px;
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
   }
 
   h4 {
@@ -511,7 +511,7 @@
     border: 1px solid var(--border-box);
     border-radius: 4px;
     background: var(--bg-surface);
-    color: #e2e8f0;
+    color: #dadaf8;
     font: inherit;
     padding: 6px 10px;
   }
@@ -531,8 +531,8 @@
 
   .synths button.active,
   .pattern-btn {
-    border-color: var(--color-orange);
-    color: var(--color-orange-text);
+    border-color: var(--color-accent);
+    color: var(--color-accent-text);
   }
 
   .pattern-btn {
@@ -543,19 +543,19 @@
   }
 
   .pattern-btn.stopped {
-    background: var(--color-orange);
-    color: #0b0c0e;
+    background: var(--color-accent);
+    color: var(--on-accent);
   }
 
   .message {
     margin: 0;
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
   }
 
   .hint {
     margin: 0;
     font-size: 11px;
-    color: #94a3b8;
+    color: #c9c9e9;
   }
 
   .panels {
@@ -587,7 +587,7 @@
     align-items: center;
     gap: 6px;
     margin-top: 6px;
-    color: #a0aec0;
+    color: #d7d7ef;
   }
 
   .key-options {
@@ -605,7 +605,7 @@
   }
 
   .key-options input {
-    accent-color: var(--color-orange);
+    accent-color: var(--color-accent);
   }
 
   .presets form {
@@ -665,8 +665,8 @@
     height: 100%;
     padding: 0 0 6px;
     border-radius: 0 0 4px 4px;
-    background: #dfe4ea;
-    color: #475569;
+    background: #d2d2f7;
+    color: var(--on-accent);
     font-size: 10px;
   }
 
@@ -675,11 +675,11 @@
     left: calc((var(--at) - 0.31) * 100% / var(--whites));
     width: calc(62% / var(--whites));
     height: 62%;
-    background: #14171c;
+    background: #181834;
   }
 
   .key.root {
-    box-shadow: inset 0 -6px 0 var(--color-orange);
+    box-shadow: inset 0 -6px 0 var(--color-accent);
   }
 
   .key.off {
@@ -688,6 +688,6 @@
   }
 
   .key.sounding {
-    background: var(--color-orange);
+    background: var(--color-accent);
   }
 </style>

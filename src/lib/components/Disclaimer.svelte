@@ -94,10 +94,10 @@
     max-width: calc(100% - 32px);
     max-height: calc(100% - 32px);
     padding: 20px 22px;
-    border: 1px solid var(--color-orange);
+    border: 1px solid var(--color-accent);
     border-radius: 6px;
     background: var(--bg-panel);
-    color: #cbd5e1;
+    color: #b9b9f3;
     font-family: "Space Grotesk", system-ui, sans-serif;
     font-size: 13px;
     line-height: 1.5;
@@ -117,7 +117,7 @@
     margin: 0;
     font-family: "Chakra Petch", monospace;
     font-size: 20px;
-    color: var(--color-orange-text);
+    color: var(--color-accent-text);
   }
 
   .text {
@@ -148,8 +148,8 @@
     padding: 9px 16px;
     border: none;
     border-radius: 4px;
-    background: var(--color-orange);
-    color: #0b0c0e;
+    background: var(--color-accent);
+    color: var(--on-accent);
     font-family: "Chakra Petch", monospace;
     font-size: 13px;
     font-weight: 700;
