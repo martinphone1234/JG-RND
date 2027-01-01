@@ -1,5 +1,10 @@
 # RND Editor (firmware v1.4)
 
+> [!IMPORTANT]
+> **This version is no longer supported.** It has been replaced by **[RNDomizer](https://github.com/martinphone1234/RNDomizer)**,
+> where you will find the latest version, downloads and user manual. This note is only about this fork, not about the
+> original JG-RND project by jgharding.
+
 The MOC version of JG-RND: an unofficial patch librarian, editor and firmware patcher for the Cyma Forma & Bambounou
 RND synth. It is a fork of
 [JG-RND](https://github.com/jgharding/JG-RND) by jgharding, moved from firmware v1.3 to the official **v1.4**.
